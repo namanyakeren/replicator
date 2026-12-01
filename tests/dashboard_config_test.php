@@ -33,6 +33,9 @@ try {
     if (($loaded[$testId]['token'] ?? null) !== 'test-token-12345678') {
         throw new RuntimeException('Token tidak terbaca kembali.');
     }
+    if (array_keys($loaded) !== array('legacy', 'auto', $testId)) {
+        throw new RuntimeException('Urutan site harus mengikuti urutan input registry.');
+    }
     if (rep_dashboard_find_site_by_token('token-salah-12345678') !== null) {
         throw new RuntimeException('Token yang salah seharusnya ditolak.');
     }

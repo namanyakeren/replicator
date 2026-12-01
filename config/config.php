@@ -54,7 +54,6 @@ function rep_dashboard_sites()
             'token' => isset($values['token']) ? trim((string) $values['token'], " \t\n\r\0\x0B\"") : '',
         );
     }
-    ksort($sites);
     return $sites;
 }
 

@@ -19,8 +19,8 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>Replicator / Monitor</title>
-    <link rel="stylesheet" href="assets/app.css?v=7">
-    <script src="assets/app.js?v=7" defer></script>
+    <link rel="stylesheet" href="assets/app.css?v=8">
+    <script src="assets/app.js?v=8" defer></script>
 </head>
 <body>
 <header class="masthead">
@@ -49,17 +49,36 @@ try {
     </section>
     <section class="sites-panel bento-card" id="sites">
         <div class="section-heading">
-            <div><p class="kicker">DAFTAR SITE</p><h2>Semua site <span id="site-count">(<?php echo count($sites); ?>)</span></h2><p class="section-caption">Pantau heartbeat dan kondisi database setiap lokasi.</p></div>
+            <div><p class="kicker">DAFTAR SITE</p><h2>Semua site <span id="site-count" aria-live="polite">(<?php echo count($sites); ?>)</span></h2><p class="section-caption">Pantau heartbeat dan kondisi database setiap lokasi.</p></div>
             <div class="heading-actions">
-                <div class="layout-switch" role="group" aria-label="Jumlah site per baris">
+                <div class="layout-switch columns-switch" role="group" aria-label="Jumlah site per baris">
                     <button type="button" data-layout-columns="2" aria-pressed="true">2 site / baris</button>
                     <button type="button" data-layout-columns="1" aria-pressed="false">1 site / baris</button>
                 </div>
                 <button id="add-site" class="button button-dark" type="button"><span>+</span> Tambah site</button>
             </div>
         </div>
+        <div class="site-toolbar">
+            <form id="site-search-form" class="site-search" role="search">
+                <label class="visually-hidden" for="site-search">Cari site</label>
+                <input id="site-search" type="search" placeholder="Cari nama, hostname, atau ID site…" autocomplete="off">
+                <button class="button button-light" type="submit">Cari</button>
+            </form>
+            <label class="sort-control">Urutkan
+                <select id="site-sort">
+                    <option value="input">Urutan input</option>
+                    <option value="name">Nama A–Z</option>
+                    <option value="health">Status kesehatan</option>
+                    <option value="recent">Laporan terbaru</option>
+                </select>
+            </label>
+            <div class="layout-switch view-switch" role="group" aria-label="Mode tampilan site">
+                <button type="button" data-site-view="minimal" aria-pressed="false">Minimal</button>
+                <button type="button" data-site-view="detail" aria-pressed="true">Detail</button>
+            </div>
+        </div>
         <div id="status-banner" class="status-banner" role="status" hidden></div>
-        <div class="site-grid" id="site-rows" data-columns="2" aria-live="polite"><div class="empty-card">Memuat status site…</div></div>
+        <div class="site-grid" id="site-rows" data-columns="2" data-view="detail"><div class="empty-card">Memuat status site…</div></div>
     </section>
     <footer><span>REPLICATOR MONITOR <i>·</i> LAPORAN DARI AGENT</span><span>DASHBOARD TIDAK MENYIMPAN KREDENSIAL MYSQL</span></footer>
 </main>
