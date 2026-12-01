@@ -248,6 +248,7 @@ bila perlu.
 
 | Versi | Perubahan utama |
 |---|---|
+| `1.4.0` | Retensi 30 hari: file log rotasi (`[logging] retention_days`) dan riwayat schema `_rep` (`[status] event_retention_days`, `[status] cycle_retention_days`) dihapus otomatis berdasarkan tanggal. |
 | `1.3.0` | Push monitoring: agent mengirim laporan JSON (status, masalah, ukuran DB master/backup, online/offline) ke dashboard; dashboard tidak lagi membuka koneksi MySQL site. |
 | `1.2.0` | Failback membandingkan backup vs master dan hanya menyalin tabel yang berbeda; status **pending** setelah replikasi balik sampai operator memilih **Mulai replikasi maju** (`--resume-forward`). |
 | `1.1.0` | Mode darurat/failback (backup → master), kolom arah & failback pada status, versi agent di tray/installer/dashboard, manifest `dist/VERSIONS.txt`. |

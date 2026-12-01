@@ -3,6 +3,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
 
 use crate::config::LogCfg;
 use crate::util::now_local;
@@ -42,6 +43,7 @@ pub struct Logger {
     file: Mutex<Option<File>>,
     max_bytes: u64,
     max_files: usize,
+    retention_days: u64,
 }
 
 impl fmt::Debug for Logger {
@@ -64,13 +66,53 @@ impl Logger {
             .open(&path)
             .map_err(|e| format!("tidak bisa membuka log {}: {}", path.display(), e))?;
 
-        Ok(Logger {
+        let logger = Logger {
             level: cfg.level,
             dir: cfg.dir.clone(),
             file: Mutex::new(Some(file)),
             max_bytes: cfg.max_size_mb.max(1) * 1024 * 1024,
             max_files: cfg.max_files.max(1),
-        })
+            retention_days: cfg.retention_days,
+        };
+        logger.prune_old_files();
+        Ok(logger)
+    }
+
+    /// Hapus file log rotasi (agent.N.log) yang lebih tua dari retention_days.
+    /// File aktif agent.log tidak pernah dihapus. retention_days = 0 menonaktifkan.
+    pub fn prune_old_files(&self) {
+        if self.retention_days == 0 {
+            return;
+        }
+        let max_age = Duration::from_secs(self.retention_days.saturating_mul(86_400));
+        let cutoff = match SystemTime::now().checked_sub(max_age) {
+            Some(cutoff) => cutoff,
+            None => return,
+        };
+
+        let entries = match fs::read_dir(&self.dir) {
+            Ok(entries) => entries,
+            Err(_) => return,
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = match name.to_str() {
+                Some(name) => name,
+                None => continue,
+            };
+            if name == "agent.log" || !name.starts_with("agent.") || !name.ends_with(".log") {
+                continue;
+            }
+            let path = entry.path();
+            let old = entry
+                .metadata()
+                .and_then(|meta| meta.modified())
+                .map(|modified| modified < cutoff)
+                .unwrap_or(false);
+            if old {
+                let _ = fs::remove_file(&path);
+            }
+        }
     }
 
     pub fn error(&self, message: &str) {
@@ -122,7 +164,8 @@ impl Logger {
     }
 
     /// Rotasi: agent.log -> agent.1.log -> agent.2.log ...
-    fn rotate(&self, guard: &mut Option<File>) {        let _ = guard.take();
+    fn rotate(&self, guard: &mut Option<File>) {
+        let _ = guard.take();
         let current = self.dir.join("agent.log");
 
         let last = format!("agent.{}.log", self.max_files.saturating_sub(1));
@@ -142,5 +185,7 @@ impl Logger {
         if let Ok(file) = OpenOptions::new().create(true).append(true).open(&current) {
             *guard = Some(file);
         }
+
+        self.prune_old_files();
     }
 }

@@ -625,55 +625,30 @@ impl StatusDb {
         self.run("prune_tables", move |conn| conn.exec_drop(&sql, params.clone()));
     }
 
-    pub fn prune(&mut self, event_days: u64, cycle_keep: u64) {
-        let schema = self.schema.clone();
+    pub fn prune(&mut self, event_days: u64, cycle_days: u64) {
+        self.prune_by_age("prune events by age", "event", "created_at", event_days);
+        self.prune_by_age("prune cycles by age", "cycle", "started_at", cycle_days);
+    }
 
-        let event_sql = format!(
-            "DELETE FROM {}.event WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY) LIMIT 5000",
-            quote_ident(&schema)
+    /// Hapus baris yang lebih tua dari `days` hari, per batch 5000 baris,
+    /// sampai tidak ada lagi yang memenuhi batas retensi.
+    fn prune_by_age(&mut self, what: &str, table: &str, column: &str, days: u64) {
+        let sql = format!(
+            "DELETE FROM {}.{} WHERE {} < DATE_SUB(NOW(), INTERVAL ? DAY) LIMIT 5000",
+            quote_ident(&self.schema),
+            table,
+            column
         );
-        let event_params = vec![num(event_days)];
-        self.run("prune events by age", move |conn| {
-            conn.exec_drop(&event_sql, event_params.clone())
-        });
-
-        let count_sql = format!(
-            "SELECT CAST(COUNT(*) AS UNSIGNED) FROM {}.event",
-            quote_ident(&schema)
-        );
-        let event_count = self.run("count events", move |conn| {
-            conn.query_first::<u64, _>(&count_sql)
-        });
-        if let Some(Some(count)) = event_count {
-            if count > 5000 {
-                let delete_sql = format!(
-                    "DELETE FROM {}.event ORDER BY id ASC LIMIT ?",
-                    quote_ident(&schema)
-                );
-                let excess = count - 5000;
-                self.run("prune events by count", move |conn| {
-                    conn.exec_drop(&delete_sql, (excess,))
-                });
-            }
-        }
-
-        let cycle_count_sql = format!(
-            "SELECT CAST(COUNT(*) AS UNSIGNED) FROM {}.cycle",
-            quote_ident(&schema)
-        );
-        let cycle_count = self.run("count cycles", move |conn| {
-            conn.query_first::<u64, _>(&cycle_count_sql)
-        });
-        if let Some(Some(count)) = cycle_count {
-            if count > cycle_keep {
-                let delete_sql = format!(
-                    "DELETE FROM {}.cycle ORDER BY id ASC LIMIT ?",
-                    quote_ident(&schema)
-                );
-                let excess = count - cycle_keep;
-                self.run("prune cycles", move |conn| {
-                    conn.exec_drop(&delete_sql, (excess,))
-                });
+        loop {
+            let statement = sql.clone();
+            let params = vec![num(days)];
+            let deleted = self.run(what, move |conn| {
+                conn.exec_drop(&statement, params.clone())?;
+                Ok(conn.affected_rows())
+            });
+            match deleted {
+                Some(rows) if rows >= 5000 => continue,
+                _ => break,
             }
         }
     }

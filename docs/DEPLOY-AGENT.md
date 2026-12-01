@@ -548,6 +548,7 @@ status_file = "logs/status.json"
 
 [logging]
 dir = "logs"
+retention_days = 30
 
 [master]
 host = "192.168.1.11"
@@ -566,6 +567,8 @@ create_database = "true"
 
 [status]
 schema = "_rep"
+event_retention_days = 30
+cycle_retention_days = 30
 
 [monitor]
 enabled = "true"
@@ -594,6 +597,9 @@ Nilai yang sering disesuaikan:
 | `[sync] schema_mode` | `auto` untuk produksi, `strict` bila struktur harus tetap. |
 | `[verify] enabled` | `true` agar baris terhapus ikut terhapus. |
 | `[status] heartbeat_write_sec` | `5` agar riwayat lokal tetap rapi. |
+| `[logging] retention_days` | `30`; file log rotasi lebih tua dihapus otomatis (`0` = nonaktif). |
+| `[status] event_retention_days` | `30`; event lebih tua dihapus otomatis. |
+| `[status] cycle_retention_days` | `30`; riwayat siklus lebih tua dihapus otomatis. |
 | `[monitor] interval_sec` | `60` detik; naikkan bila jaringan lambat. |
 | `[monitor] size_refresh_sec` | `300` detik agar query ukuran DB tidak terlalu sering. |
 

@@ -31,6 +31,8 @@ pub struct LogCfg {
     pub level: LogLevel,
     pub max_size_mb: u64,
     pub max_files: usize,
+    /// Hapus file log yang lebih tua dari N hari (0 = nonaktif).
+    pub retention_days: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -77,7 +79,7 @@ pub struct StatusCfg {
     pub schema: String,
     pub heartbeat_write_sec: u64,
     pub event_retention_days: u64,
-    pub cycle_history_rows: u64,
+    pub cycle_retention_days: u64,
     /// Koneksi database status terpisah (mode pusat). None = ikuti [backup].
     pub connection: Option<DbCfg>,
 }
@@ -205,6 +207,7 @@ impl Config {
             level,
             max_size_mb: reader.u64("logging", "max_size_mb", 10).max(1),
             max_files: reader.u64("logging", "max_files", 5).max(1) as usize,
+            retention_days: reader.u64("logging", "retention_days", 30),
         };
 
         let master = reader.db("master", true);
@@ -266,7 +269,7 @@ impl Config {
             schema: status_schema,
             heartbeat_write_sec: reader.u64("status", "heartbeat_write_sec", 5).clamp(1, 300),
             event_retention_days: reader.u64("status", "event_retention_days", 30).max(1),
-            cycle_history_rows: reader.u64("status", "cycle_history_rows", 500).max(10),
+            cycle_retention_days: reader.u64("status", "cycle_retention_days", 30).max(1),
             connection: status_connection,
         };
 

@@ -499,6 +499,7 @@ fn config_text(input: &InstallInput, site_id: &str, schema: &str, charset: &str)
          level = \"info\"\n\
          max_size_mb = 10\n\
          max_files = 5\n\
+         retention_days = 30\n\
          \n\
          [master]\n\
          host = \"{master_host}\"\n\
@@ -556,7 +557,7 @@ fn config_text(input: &InstallInput, site_id: &str, schema: &str, charset: &str)
          tcp_keepalive_sec = 60\n\
          heartbeat_write_sec = 5\n\
          event_retention_days = 30\n\
-         cycle_history_rows = 500\n\
+         cycle_retention_days = 30\n\
          \n\
          [failback]\n\
          enabled = \"{failback_enabled}\"\n\

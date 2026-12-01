@@ -567,6 +567,7 @@ dir = "logs"
 level = "info"
 max_size_mb = 10
 max_files = 5
+retention_days = 30
 
 [agent]
 status_file = "logs/status.json"
@@ -577,6 +578,15 @@ report_file = "logs/report.json"
 
 Path relatif dihitung dari folder file config. `report.json` berisi salinan
 laporan terakhir yang dikirim ke dashboard.
+
+`retention_days` menghapus file log rotasi (`agent.1.log`, `agent.2.log`, ...)
+yang lebih tua dari 30 hari. File aktif `agent.log` tidak pernah dihapus.
+Retensi dijalankan saat agent mulai, saat rotasi log, dan berkala setiap 6 jam.
+Nilai `0` menonaktifkan retensi file log.
+
+Schema status juga dibatasi 30 hari: `[status] event_retention_days = 30` untuk
+tabel `event` dan `cycle_retention_days = 30` untuk tabel `cycle`. Data yang
+lebih tua dihapus otomatis agar schema `_rep...` tidak tumbuh terus.
 
 ### Notifikasi
 
@@ -626,7 +636,7 @@ juga terlihat di:
 - baris site pada dashboard (`agent_id · v...`);
 - kolom `version` pada tabel `_rep_<site>.agent`.
 
-Versi saat ini: **agent 1.3.0**, **installer 1.3.0**.
+Versi saat ini: **agent 1.4.0**, **installer 1.4.0**.
 Panduan update dan rollback: [`docs/UPDATE-AGENT.md`](docs/UPDATE-AGENT.md).
 
 ---

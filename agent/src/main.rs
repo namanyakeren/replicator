@@ -1571,9 +1571,10 @@ impl Runner {
 
     fn prune(&mut self) {
         self.last_prune = Some(Instant::now());
+        self.logger.prune_old_files();
         self.status.prune(
             self.config.status.event_retention_days,
-            self.config.status.cycle_history_rows,
+            self.config.status.cycle_retention_days,
         );
     }
 
