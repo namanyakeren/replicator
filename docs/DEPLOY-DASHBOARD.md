@@ -133,7 +133,9 @@ report_file = "logs/report.json"
 - `report_file`: salinan laporan terakhir untuk diagnosa lokal.
 
 Agent mengirim header `Authorization: Bearer <token>`; token tidak pernah
-ditaruh di URL. Bila dashboard tidak dapat dihubungi, agent mencatat satu
+ditaruh di URL. Agent juga mengirim `X-Replicator-Token` sebagai cadangan
+untuk Apache/proxy yang menghapus header `Authorization` sebelum PHP. Bila
+dashboard tidak dapat dihubungi, agent mencatat satu
 peringatan di `agent.log` dan mengirim laporan baru pada interval berikutnya.
 
 ## Status di dashboard
@@ -186,6 +188,7 @@ diabaikan; hanya field yang divalidasi yang disimpan.
 |---|---|---|
 | Site **OFFLINE** | Belum ada report / agent berhenti | Cek `logs/report.json`, `logs/agent.log`, lalu pastikan `[monitor] enabled=true`. |
 | Ingest menjawab `401` | Token salah/kosong | Samakan token di `agent.ini` dengan token site (tombol **Token**). |
+| Ingest menjawab `401` meski token benar | Header `Authorization` hilang | Rebuild dashboard agar konfigurasi Apache terpasang; agent versi baru juga mengirim `X-Replicator-Token`. |
 | Ingest menjawab `422` | `schema_version` tidak didukung | Update agent/dashboard ke versi yang sesuai. |
 | Ingest menjawab `429` | Laporan terlalu sering | Naikkan `interval_sec` atau tunggu beberapa detik. |
 | Status **BASI** | Agent mati, jaringan putus, atau PC sleep | Periksa agent dan konektivitas ke dashboard. |

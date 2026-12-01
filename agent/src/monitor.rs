@@ -513,6 +513,8 @@ fn send_report(cfg: &MonitorCfg, body: &str) -> Result<(), String> {
         .post(&cfg.url)
         .set("Content-Type", "application/json; charset=utf-8")
         .set("Authorization", &format!("Bearer {}", cfg.token))
+        // Fallback for Apache/proxies that strip Authorization before PHP.
+        .set("X-Replicator-Token", &cfg.token)
         .set(
             "User-Agent",
             &format!("replicator-agent/{}", env!("CARGO_PKG_VERSION")),

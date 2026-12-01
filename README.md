@@ -102,7 +102,9 @@ MySQL ke site.
 
 Agent menyusun laporan berisi status replikasi, daftar masalah, ukuran database
 master/backup (`information_schema`), dan status online keduanya. Laporan
-dikirim ke `api.php?action=ingest` dengan header `Authorization: Bearer <token>`.
+dikirim ke `api.php?action=ingest` dengan header `Authorization: Bearer <token>`
+(ditambah `X-Replicator-Token` sebagai cadangan untuk proxy yang menghapus
+header Authorization).
 Dashboard mencocokkan token ke site, memvalidasi laporan, lalu menyimpannya di
 `data/<site>.json` beserta riwayat 24 jam.
 
