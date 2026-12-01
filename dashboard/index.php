@@ -19,42 +19,43 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>Replicator / Monitor</title>
-    <link rel="stylesheet" href="assets/app.css?v=5">
-    <script src="assets/app.js?v=5" defer></script>
+    <link rel="stylesheet" href="assets/app.css?v=6">
+    <script src="assets/app.js?v=6" defer></script>
 </head>
 <body>
 <header class="masthead">
-    <a class="wordmark" href="./" aria-label="Ringkasan Replicator"><span class="mark">R/</span> REPLICATOR</a>
+    <a class="wordmark" href="./" aria-label="Ringkasan Replicator"><span class="mark">R</span><span>REPLICATOR<small>MONITOR</small></span></a>
     <nav aria-label="Navigasi utama"><a class="active" href="#ringkasan">Ringkasan</a><a href="#sites">Site <span id="nav-count"><?php echo count($sites); ?></span></a></nav>
-    <div class="mast-actions"><span class="live"><i></i> MONITOR LANGSUNG</span><button id="theme-toggle" class="icon-button" type="button" aria-label="Ganti mode gelap" title="Ganti mode gelap"><span class="theme-glyph">◐</span></button><button id="refresh-now" class="icon-button" type="button" aria-label="Muat ulang status" title="Muat ulang status">↻</button></div>
+    <div class="mast-actions"><span class="live"><i></i> SISTEM AKTIF</span><button id="theme-toggle" class="icon-button" type="button" aria-label="Ganti mode gelap" title="Ganti mode gelap"><span class="theme-glyph">◐</span></button><button id="refresh-now" class="icon-button" type="button" aria-label="Muat ulang status" title="Muat ulang status">↻</button></div>
 </header>
 <main>
-    <section class="intro" id="ringkasan">
-        <div>
+    <section class="hero bento-card" id="ringkasan">
+        <div class="hero-copy">
             <p class="kicker">REPLIKASI / OPERASIONAL</p>
             <h1>Pantauan site<span class="period">.</span></h1>
-            <p class="lede">Status mesin, replikasi, dan database master/backup.</p>
+            <p class="lede">Ringkasan kondisi agent, replikasi, dan database master/backup.</p>
         </div>
-        <div class="intro-meta"><span>TERAKHIR DIPERBARUI</span><strong id="last-updated">Menunggu pemeriksaan pertama</strong><small>Muat ulang otomatis · 15 detik</small></div>
+        <div class="hero-meta">
+            <span class="meta-label">PEMERIKSAAN TERAKHIR</span>
+            <strong id="last-updated">Menunggu data</strong>
+            <span class="refresh-note"><i></i> Diperbarui otomatis setiap 15 detik</span>
+        </div>
     </section>
     <section class="metrics" aria-label="Ringkasan armada">
-        <div class="metric"><span>SITE TERDAFTAR</span><strong id="metric-sites">—</strong></div>
-        <div class="metric"><span>SEHAT</span><strong id="metric-healthy">—</strong></div>
-        <div class="metric"><span>PERLU PERHATIAN</span><strong id="metric-attention">—</strong></div>
-        <div class="metric"><span>TOTAL UKURAN DB</span><strong id="metric-size">—</strong></div>
+        <article class="metric bento-card"><span class="metric-icon">01</span><span class="metric-label">SITE TERDAFTAR</span><strong id="metric-sites">—</strong><small>Semua lokasi</small></article>
+        <article class="metric bento-card"><span class="metric-icon">02</span><span class="metric-label">SEHAT</span><strong id="metric-healthy">—</strong><small>Replikasi normal</small></article>
+        <article class="metric bento-card"><span class="metric-icon">03</span><span class="metric-label">PERLU PERHATIAN</span><strong id="metric-attention">—</strong><small>Perlu pemeriksaan</small></article>
+        <article class="metric bento-card metric-size"><span class="metric-icon">04</span><span class="metric-label">TOTAL UKURAN DB</span><strong id="metric-size">—</strong><small>Master + backup</small></article>
     </section>
-    <section class="section-heading" id="sites">
-        <div><p class="kicker">DAFTAR SITE</p><h2>Semua site <span id="site-count">(<?php echo count($sites); ?>)</span></h2></div>
-        <button id="add-site" class="button button-dark" type="button"><span>+</span> Tambah site</button>
+    <section class="sites-panel bento-card" id="sites">
+        <div class="section-heading">
+            <div><p class="kicker">DAFTAR SITE</p><h2>Semua site <span id="site-count">(<?php echo count($sites); ?>)</span></h2><p class="section-caption">Pantau heartbeat dan kondisi database setiap lokasi.</p></div>
+            <button id="add-site" class="button button-dark" type="button"><span>+</span> Tambah site</button>
+        </div>
+        <div id="status-banner" class="status-banner" role="status" hidden></div>
+        <div class="site-grid" id="site-rows" aria-live="polite"><div class="empty-card">Memuat status site…</div></div>
     </section>
-    <div id="status-banner" class="status-banner" role="status" hidden></div>
-    <div class="table-wrap">
-        <table>
-            <thead><tr><th>SITE / MESIN</th><th>REPLIKASI</th><th>MASTER</th><th>BACKUP</th><th>LAPORAN DITERIMA</th><th>AKSI</th></tr></thead>
-            <tbody id="site-rows"><tr><td colspan="6" class="empty">Memuat status site…</td></tr></tbody>
-        </table>
-    </div>
-    <footer><span>REPLICATOR MONITOR · LAPORAN DARI AGENT</span><span>DASHBOARD TIDAK MENYIMPAN KREDENSIAL MYSQL</span></footer>
+    <footer><span>REPLICATOR MONITOR <i>·</i> LAPORAN DARI AGENT</span><span>DASHBOARD TIDAK MENYIMPAN KREDENSIAL MYSQL</span></footer>
 </main>
 <dialog id="site-dialog">
     <form id="site-form" method="dialog">

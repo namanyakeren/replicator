@@ -57,7 +57,7 @@
         $('#metric-size').textContent = knownMb ? mb(knownMb) : '—';
         $('#last-updated').textContent = new Date(payload.updated_at).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
         if (!sites.length) {
-            rows.innerHTML = '<tr><td colspan="6" class="empty">Belum ada site. Tambahkan site lalu salin tokennya ke agent.</td></tr>';
+            rows.innerHTML = '<div class="empty-card"><div><span class="empty-mark">+</span><strong>Belum ada site</strong><br>Tambahkan site, lalu salin tokennya ke agent.</div></div>';
             return;
         }
         rows.innerHTML = sites.map(site => {
@@ -67,14 +67,20 @@
                 ? 'Riwayat 24 jam belum tersedia'
                 : `24 jam: ${number.format(site.uptime_24h)}% sehat · ${site.history_samples} sampel`;
             const cause = site.problems && site.problems.length ? `Penyebab: ${site.problems[0]}` : '';
-            return `<tr>
-                <td><span class="site-name">${esc(site.name)}</span><span class="site-host">${esc(site.hostname || hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}${online(site.machine_online, 'TANPA SINYAL')}</td>
-                <td>${healthTag(site.health)}<span class="health-detail" title="${esc(site.detail)}">${esc(site.detail)}</span>${cause ? `<span class="health-detail reason" title="${esc(cause)}">${esc(cause)}</span>` : ''}<span class="health-detail uptime">${esc(uptime)}</span></td>
-                <td><span class="db-size">${mb(site.master_mb)}</span><span class="db-name">${esc(site.master_db || 'master')} · ${esc(site.master_host || '—')}</span>${online(site.master_online)}</td>
-                <td><span class="db-size">${mb(site.backup_mb)}</span><span class="db-name">${esc(site.backup_db || 'backup')} · ${esc(site.backup_host || '—')}</span>${online(site.backup_online)}</td>
-                <td><span class="heartbeat">${ago(site.age_sec)}</span><span class="db-name">${esc(clock(site.received_at) || '—')}</span></td>
-                <td><div class="row-actions"><button data-token="${esc(site.id)}" type="button" title="Tampilkan token agent">Token</button>${visibleToken?.id === site.id ? `<span class="site-token" role="status">${esc(visibleToken.token)}</span>` : ''}<button data-edit="${esc(site.id)}" type="button">Edit</button><button data-delete="${esc(site.id)}" type="button">Hapus</button></div></td>
-            </tr>`;
+            return `<article class="site-card">
+                <div class="site-card-head">
+                    <div class="site-title"><span class="site-name">${esc(site.name)}</span><span class="site-host">${esc(site.hostname || hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}</div>
+                    ${healthTag(site.health)}
+                </div>
+                <span class="health-detail" title="${esc(site.detail)}">${esc(site.detail)}</span>
+                ${cause ? `<span class="health-detail reason" title="${esc(cause)}">${esc(cause)}</span>` : ''}
+                <span class="health-detail uptime">${esc(uptime)}</span>
+                <div class="site-databases">
+                    <div class="database-tile"><span class="database-label">MASTER</span><strong class="db-size">${mb(site.master_mb)}</strong><span class="db-name">${esc(site.master_db || 'master')} · ${esc(site.master_host || '—')}</span>${online(site.master_online)}</div>
+                    <div class="database-tile"><span class="database-label">BACKUP</span><strong class="db-size">${mb(site.backup_mb)}</strong><span class="db-name">${esc(site.backup_db || 'backup')} · ${esc(site.backup_host || '—')}</span>${online(site.backup_online)}</div>
+                </div>
+                <div class="site-card-foot"><span class="report-time">Laporan ${ago(site.age_sec)} · ${esc(clock(site.received_at) || '—')}</span><div class="row-actions"><button data-token="${esc(site.id)}" type="button" title="Tampilkan token agent">Token</button>${visibleToken?.id === site.id ? `<span class="site-token" role="status">${esc(visibleToken.token)}</span>` : ''}<button data-edit="${esc(site.id)}" type="button">Edit</button><button data-delete="${esc(site.id)}" type="button">Hapus</button></div></div>
+            </article>`;
         }).join('');
     };
     const refresh = async () => {
