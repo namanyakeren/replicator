@@ -19,8 +19,8 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>Replicator / Monitor</title>
-    <link rel="stylesheet" href="assets/app.css?v=6">
-    <script src="assets/app.js?v=6" defer></script>
+    <link rel="stylesheet" href="assets/app.css?v=7">
+    <script src="assets/app.js?v=7" defer></script>
 </head>
 <body>
 <header class="masthead">
@@ -50,10 +50,16 @@ try {
     <section class="sites-panel bento-card" id="sites">
         <div class="section-heading">
             <div><p class="kicker">DAFTAR SITE</p><h2>Semua site <span id="site-count">(<?php echo count($sites); ?>)</span></h2><p class="section-caption">Pantau heartbeat dan kondisi database setiap lokasi.</p></div>
-            <button id="add-site" class="button button-dark" type="button"><span>+</span> Tambah site</button>
+            <div class="heading-actions">
+                <div class="layout-switch" role="group" aria-label="Jumlah site per baris">
+                    <button type="button" data-layout-columns="2" aria-pressed="true">2 site / baris</button>
+                    <button type="button" data-layout-columns="1" aria-pressed="false">1 site / baris</button>
+                </div>
+                <button id="add-site" class="button button-dark" type="button"><span>+</span> Tambah site</button>
+            </div>
         </div>
         <div id="status-banner" class="status-banner" role="status" hidden></div>
-        <div class="site-grid" id="site-rows" aria-live="polite"><div class="empty-card">Memuat status site…</div></div>
+        <div class="site-grid" id="site-rows" data-columns="2" aria-live="polite"><div class="empty-card">Memuat status site…</div></div>
     </section>
     <footer><span>REPLICATOR MONITOR <i>·</i> LAPORAN DARI AGENT</span><span>DASHBOARD TIDAK MENYIMPAN KREDENSIAL MYSQL</span></footer>
 </main>

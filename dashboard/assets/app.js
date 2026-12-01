@@ -6,6 +6,13 @@
     let sites = [];
     let visibleToken = null;
 
+    const readPreference = (key) => {
+        try { return localStorage.getItem(key); } catch { return null; }
+    };
+    const savePreference = (key, value) => {
+        try { localStorage.setItem(key, value); } catch { /* The current view still works without storage. */ }
+    };
+
     const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const HEALTH = {
         healthy: 'SEHAT',
@@ -69,7 +76,7 @@
             const cause = site.problems && site.problems.length ? `Penyebab: ${site.problems[0]}` : '';
             return `<article class="site-card">
                 <div class="site-card-head">
-                    <div class="site-title"><span class="site-name">${esc(site.name)}</span><span class="site-host">${esc(site.hostname || hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}</div>
+                    <div class="site-title"><h3 class="site-name">${esc(site.name)}</h3><span class="site-host">${esc(site.hostname || hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}${online(site.machine_online, 'TANPA SINYAL')}</div>
                     ${healthTag(site.health)}
                 </div>
                 <span class="health-detail" title="${esc(site.detail)}">${esc(site.detail)}</span>
@@ -79,7 +86,8 @@
                     <div class="database-tile"><span class="database-label">MASTER</span><strong class="db-size">${mb(site.master_mb)}</strong><span class="db-name">${esc(site.master_db || 'master')} · ${esc(site.master_host || '—')}</span>${online(site.master_online)}</div>
                     <div class="database-tile"><span class="database-label">BACKUP</span><strong class="db-size">${mb(site.backup_mb)}</strong><span class="db-name">${esc(site.backup_db || 'backup')} · ${esc(site.backup_host || '—')}</span>${online(site.backup_online)}</div>
                 </div>
-                <div class="site-card-foot"><span class="report-time">Laporan ${ago(site.age_sec)} · ${esc(clock(site.received_at) || '—')}</span><div class="row-actions"><button data-token="${esc(site.id)}" type="button" title="Tampilkan token agent">Token</button>${visibleToken?.id === site.id ? `<span class="site-token" role="status">${esc(visibleToken.token)}</span>` : ''}<button data-edit="${esc(site.id)}" type="button">Edit</button><button data-delete="${esc(site.id)}" type="button">Hapus</button></div></div>
+                <div class="site-card-foot"><span class="report-time">Laporan ${ago(site.age_sec)} · ${esc(clock(site.received_at) || '—')}</span><div class="row-actions"><button data-token="${esc(site.id)}" type="button" title="Tampilkan token agent">Token</button><button data-edit="${esc(site.id)}" type="button">Edit</button><button data-delete="${esc(site.id)}" type="button">Hapus</button></div></div>
+                ${visibleToken?.id === site.id ? `<span class="site-token" role="status">${esc(visibleToken.token)}</span>` : ''}
             </article>`;
         }).join('');
     };
@@ -110,29 +118,45 @@
     };
     $('#add-site').addEventListener('click', () => openForm());
     $('#refresh-now').addEventListener('click', refresh);
+    const layoutOptions = document.querySelectorAll('[data-layout-columns]');
+    const setColumns = (columns) => {
+        rows.dataset.columns = columns;
+        layoutOptions.forEach((option) => {
+            option.setAttribute('aria-pressed', String(option.dataset.layoutColumns === columns));
+        });
+    };
+    layoutOptions.forEach((button) => {
+        button.addEventListener('click', () => {
+            setColumns(button.dataset.layoutColumns);
+            savePreference('replicator-site-columns', button.dataset.layoutColumns);
+        });
+    });
+    const savedColumns = readPreference('replicator-site-columns');
+    if (savedColumns === '1' || savedColumns === '2') setColumns(savedColumns);
     $('.close-dialog').addEventListener('click', () => dialog.close());
     $('#cancel-dialog').addEventListener('click', () => dialog.close());
     $('#theme-toggle').addEventListener('click', () => {
         const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
         document.documentElement.dataset.theme = next;
-        localStorage.setItem('replicator-theme', next);
+        savePreference('replicator-theme', next);
     });
-    const savedTheme = localStorage.getItem('replicator-theme');
+    const savedTheme = readPreference('replicator-theme');
     if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.dataset.theme = savedTheme;
     rows.addEventListener('click', async (event) => {
         const edit = event.target.closest('[data-edit]');
         if (edit) openForm(sites.find(site => site.id === edit.dataset.edit));
         const token = event.target.closest('[data-token]');
         if (token) {
+            const card = token.closest('.site-card');
             token.disabled = true;
             try {
                 const result = await apiPost('token', {id: token.dataset.token});
                 visibleToken = {id: token.dataset.token, token: result.token};
-                const display = token.parentElement.querySelector('.site-token') || document.createElement('span');
+                const display = card.querySelector('.site-token') || document.createElement('span');
                 display.className = 'site-token';
                 display.setAttribute('role', 'status');
                 display.textContent = result.token;
-                token.after(display);
+                card.append(display);
             }
             catch (error) { setBanner(error.message); }
             token.disabled = false;
