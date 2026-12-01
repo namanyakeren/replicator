@@ -68,7 +68,10 @@ tetapi **jangan** pasang challenge/login Cloudflare pada path
 menjawab challenge. Jangan aktifkan cache Cloudflare untuk halaman atau API.
 
 Pada installer atau `[monitor] url`, gunakan URL publik final
-`https://<domain>/api.php?action=ingest` (bukan localhost atau port Docker).
+`https://<domain>/api.php?action=ingest`. Untuk jaringan VPN privat, gunakan
+URL HTTPS internal yang bisa dijangkau dari site dan sertifikatnya dipercaya
+mesin agent. Bind alamat VPN host atau gunakan reverse proxy yang mendengarkan
+di alamat VPN; port Docker bawaan hanya tersedia di `127.0.0.1`.
 Sertifikat HTTPS harus valid bagi mesin agent. Pastikan `Authorization: Bearer`
 diteruskan Cloudflare ke origin; `401` berarti token salah atau header hilang.
 
@@ -135,8 +138,12 @@ report_file = "logs/report.json"
 Agent mengirim header `Authorization: Bearer <token>`; token tidak pernah
 ditaruh di URL. Agent juga mengirim `X-Replicator-Token` sebagai cadangan
 untuk Apache/proxy yang menghapus header `Authorization` sebelum PHP. Bila
-dashboard tidak dapat dihubungi, agent mencatat satu
-peringatan di `agent.log` dan mengirim laporan baru pada interval berikutnya.
+dashboard tidak dapat dihubungi, agent mencoba lagi pada interval berikutnya.
+Tray menampilkan hasil pengiriman terakhir setelah server mengonfirmasi simpan.
+`logs/dashboard-YYYY-MM-DD.log` mencatat setiap hasil dan menyimpan 30 tanggal
+terakhir, termasuk hari ini. HTTP `200` tanpa konfirmasi simpan biasanya berasal
+dari halaman login/challenge atau URL yang salah. HTTP `3xx` berarti agent perlu
+URL akhir yang tidak dialihkan. Pesan HTTP `400` atau `401` dari API ikut dicatat.
 
 ## Status di dashboard
 
@@ -147,11 +154,12 @@ peringatan di `agent.log` dan mengirim laporan baru pada interval berikutnya.
 | **ERROR** | Agent melaporkan error, tabel gagal, atau master/backup offline. |
 | **PENDING** | Replikasi balik selesai; menunggu konfirmasi operator (`--resume-forward`). |
 | **BASI** | Tidak ada laporan lebih dari 3× `interval_sec` (minimal 90 detik). |
-| **OFFLINE** | Belum ada laporan, atau agent berhenti. |
+| **OFFLINE** | Belum ada laporan dari agent. Replikasi yang dijeda dengan heartbeat aktif tampil sebagai peringatan. |
 
-Status **BASI** dihitung dari waktu terima di dashboard, bukan jam agent, agar
-perbedaan jam antar site tidak membuat status salah. Jam agent tetap ditampilkan
-sebagai waktu pemeriksaan.
+Kolom **SITE / MESIN** menampilkan nama komputer dan heartbeat agent secara
+terpisah dari status database. **TANPA SINYAL** berarti laporan terakhir sudah
+basi; mesin mati, agent berhenti, dan jalur VPN/API terputus sama-sama bisa
+menyebabkan kondisi ini. Umur laporan dihitung dari waktu terima di server.
 
 Dashboard menyimpan riwayat 24 jam di `data/<site>.history.ndjson` (satu snapshot
 per 15 menit, maksimal 200 baris) dan menampilkan persentase sehat 24 jam pada

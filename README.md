@@ -636,7 +636,7 @@ juga terlihat di:
 - baris site pada dashboard (`agent_id · v...`);
 - kolom `version` pada tabel `_rep_<site>.agent`.
 
-Versi saat ini: **agent 1.4.0**, **installer 1.4.0**.
+Versi saat ini: **agent 1.5.0**, **installer 1.5.0**.
 Panduan update dan rollback: [`docs/UPDATE-AGENT.md`](docs/UPDATE-AGENT.md).
 
 ---

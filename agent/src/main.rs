@@ -118,12 +118,14 @@ fn run() -> Result<i32, String> {
         if runner.pending_active() {
             println!(
                 "Status failback PENDING: replikasi maju dijeda. Verifikasi data lalu \
-                 jalankan `replicator-agent --resume-forward`."
+                  jalankan `replicator-agent --resume-forward`."
             );
+            monitor::send_once(&runner.config, runner.monitor_snapshot(), &logger);
             runner.finish();
             return Ok(1);
         }
         runner.run_once();
+        monitor::send_once(&runner.config, runner.monitor_snapshot(), &logger);
         runner.finish();
         return Ok(0);
     }
@@ -144,10 +146,10 @@ fn run() -> Result<i32, String> {
     let mut runner = Runner::new(config, logger.clone());
     let monitor = monitor::start(
         &monitor_config,
-        &AgentInfo::from_config(&monitor_config),
         runner.monitor_snapshot(),
         running.clone(),
         logger.clone(),
+        None,
     );
     runner.run_loop(running, paused);
     runner.finish();
@@ -178,6 +180,7 @@ pub struct UiState {
     pub rows_written: u64,
     pub cycle_no: u64,
     pub message: String,
+    pub dashboard: String,
     pub updated: Option<Instant>,
 }
 
@@ -201,6 +204,7 @@ impl Default for UiState {
             rows_written: 0,
             cycle_no: 0,
             message: String::new(),
+            dashboard: String::new(),
             updated: None,
         }
     }
@@ -218,6 +222,11 @@ fn run_tray_mode(config: Config, logger: Arc<Logger>) -> Result<i32, String> {
     let ui = Arc::new(Mutex::new(UiState {
         site: config.agent_id.clone(),
         version: VERSION.to_string(),
+        dashboard: if config.monitor.remote() {
+            "Menunggu pengiriman pertama"
+        } else {
+            "Nonaktif"
+        }.to_string(),
         state: if pending {
             "pending".to_string()
         } else if armed {
@@ -254,10 +263,10 @@ fn run_tray_mode(config: Config, logger: Arc<Logger>) -> Result<i32, String> {
     let mut runner = Runner::new(config, logger.clone()).with_ui(ui.clone());
     let monitor = monitor::start(
         &monitor_config,
-        &AgentInfo::from_config(&monitor_config),
         runner.monitor_snapshot(),
         running.clone(),
         logger.clone(),
+        Some(ui.clone()),
     );
     let engine_running = running.clone();
     let engine_paused = paused.clone();

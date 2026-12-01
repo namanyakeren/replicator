@@ -966,12 +966,13 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "replicator-agent"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "ctrlc",
  "flate2",
  "mysql",
+ "serde_json",
  "ureq",
  "windows-sys 0.52.0",
 ]

@@ -71,7 +71,7 @@ try {
     $report = array(
         'schema_version' => 1,
         'agent_id' => 'site-test',
-        'version' => '1.3.0',
+        'version' => '1.5.0',
         'generated_at' => gmdate('c'),
         'interval_sec' => 60,
         'received_at' => gmdate('c'),
@@ -91,27 +91,35 @@ try {
         'size_gap_bytes' => 1048576,
     );
     $healthy = rep_dashboard_evaluate($loaded[$testId], $report);
-    if ($healthy['health'] !== 'healthy' || $healthy['master_mb'] !== 1.0 || $healthy['backup_mb'] !== 2.0) {
+    if ($healthy['machine_online'] !== true || $healthy['health'] !== 'healthy' || $healthy['master_mb'] !== 1.0 || $healthy['backup_mb'] !== 2.0) {
         throw new RuntimeException('Evaluasi laporan sehat salah.');
+    }
+
+    $report['master']['online'] = false;
+    $dbOffline = rep_dashboard_evaluate($loaded[$testId], $report);
+    if ($dbOffline['machine_online'] !== true || $dbOffline['health'] !== 'error') {
+        throw new RuntimeException('Database offline tidak berarti mesin kehilangan sinyal.');
     }
 
     $report['received_at_epoch'] = time() - 600;
     $stale = rep_dashboard_evaluate($loaded[$testId], $report);
-    if ($stale['health'] !== 'stale') throw new RuntimeException('Laporan lama seharusnya berstatus basi.');
+    if ($stale['health'] !== 'stale' || $stale['machine_online'] !== false) {
+        throw new RuntimeException('Laporan lama seharusnya berstatus basi dan mesin tanpa sinyal.');
+    }
 
     rep_dashboard_delete_site($testId);
     if (isset(rep_dashboard_sites()[$testId])) throw new RuntimeException('Hapus site gagal.');
 
-    chmod($testDir, 0500);
+    mkdir($path . '.tmp');
     ob_start();
     try {
         rep_dashboard_save_site(array('id' => 'readonly', 'name' => 'Read Only'));
-        throw new RuntimeException('Registry read-only seharusnya ditolak.');
+        throw new RuntimeException('Registry yang gagal ditulis seharusnya ditolak.');
     } catch (RuntimeException $error) {
         if (strpos($error->getMessage(), 'Cannot save site registry') === false) throw $error;
     } finally {
         $output = ob_get_clean();
-        chmod($testDir, 0700);
+        rmdir($path . '.tmp');
     }
     if ($output !== '') throw new RuntimeException('Warning PHP bocor ke respons JSON.');
     echo "Dashboard registry + evaluasi laporan: OK\n";

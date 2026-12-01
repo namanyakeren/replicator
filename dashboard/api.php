@@ -50,6 +50,17 @@ function api_bearer_token()
     return '';
 }
 
+function api_ingest_response($status, array $body)
+{
+    $encoded = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($encoded === false) {
+        api_json(500, array('error' => 'Respons API tidak bisa dibuat.'));
+    }
+    http_response_code($status);
+    echo $encoded;
+    exit;
+}
+
 function api_text($value, $max, $field, $required = true)
 {
     if ($value === null) {
@@ -109,9 +120,6 @@ function api_validate_report(array $input)
         api_json(422, array('error' => 'Versi laporan tidak didukung (schema_version=' . $schema . ').'));
     }
     $agentId = api_text(isset($input['agent_id']) ? $input['agent_id'] : null, 64, 'agent_id');
-    if (!preg_match('/^[A-Za-z0-9._-]{1,64}$/', $agentId)) {
-        api_json(400, array('error' => 'agent_id hanya boleh huruf, angka, titik, garis bawah, dan strip.'));
-    }
     $version = api_text(isset($input['version']) ? $input['version'] : null, 40, 'version');
     $generated = api_text(isset($input['generated_at']) ? $input['generated_at'] : null, 40, 'generated_at');
     if (strtotime($generated) === false) {
@@ -122,7 +130,7 @@ function api_validate_report(array $input)
         ? $input['replication'] : null;
     if ($replication === null) api_json(400, array('error' => 'replication wajib berupa objek.'));
 
-    $states = array('ok', 'partial', 'error', 'pending', 'armed', 'idle', 'syncing', 'stopped', 'paused', 'unknown');
+    $states = array('ok', 'partial', 'error', 'pending', 'armed', 'idle', 'syncing', 'starting', 'stopped', 'paused', 'unknown');
     $state = strtolower(api_text(isset($replication['state']) ? $replication['state'] : null, 32, 'replication.state'));
     if (!in_array($state, $states, true)) {
         api_json(400, array('error' => 'replication.state tidak dikenal.'));
@@ -146,6 +154,7 @@ function api_validate_report(array $input)
     return array(
         'schema_version' => REP_REPORT_SCHEMA,
         'agent_id' => $agentId,
+        'hostname' => api_text(isset($input['hostname']) ? $input['hostname'] : null, 255, 'hostname', false),
         'version' => $version,
         'generated_at' => $generated,
         'interval_sec' => $interval,
@@ -200,7 +209,7 @@ try {
         }
         $remote = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '';
         $stored = rep_dashboard_store_report($site['id'], $report, $remote);
-        api_json(200, array(
+        api_ingest_response(200, array(
             'ok' => true,
             'site' => array('id' => $site['id'], 'name' => $site['name']),
             'received_at' => $stored['received_at'],

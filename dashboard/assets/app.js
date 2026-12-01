@@ -17,11 +17,11 @@
     };
     const number = new Intl.NumberFormat('id-ID', {minimumFractionDigits: 1, maximumFractionDigits: 2});
     const mb = (value) => value === null || value === undefined ? '—' : `${number.format(Number(value))} MB`;
-    const online = (value) => value === null || value === undefined
+    const online = (value, offlineLabel = 'OFFLINE') => value === null || value === undefined
         ? '<span class="online-tag online-unknown">—</span>'
         : value
             ? '<span class="online-tag online-up"><i></i>ONLINE</span>'
-            : '<span class="online-tag online-down"><i></i>OFFLINE</span>';
+            : `<span class="online-tag online-down"><i></i>${offlineLabel}</span>`;
     const ago = (seconds) => {
         if (seconds === null || seconds === undefined) return '—';
         seconds = Math.max(0, Number(seconds));
@@ -68,11 +68,11 @@
                 : `24 jam: ${number.format(site.uptime_24h)}% sehat · ${site.history_samples} sampel`;
             const cause = site.problems && site.problems.length ? `Penyebab: ${site.problems[0]}` : '';
             return `<tr>
-                <td><span class="site-name">${esc(site.name)}</span><span class="site-host">${esc(hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}</td>
+                <td><span class="site-name">${esc(site.name)}</span><span class="site-host">${esc(site.hostname || hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}${online(site.machine_online, 'TANPA SINYAL')}</td>
                 <td>${healthTag(site.health)}<span class="health-detail" title="${esc(site.detail)}">${esc(site.detail)}</span>${cause ? `<span class="health-detail reason" title="${esc(cause)}">${esc(cause)}</span>` : ''}<span class="health-detail uptime">${esc(uptime)}</span></td>
                 <td><span class="db-size">${mb(site.master_mb)}</span><span class="db-name">${esc(site.master_db || 'master')} · ${esc(site.master_host || '—')}</span>${online(site.master_online)}</td>
                 <td><span class="db-size">${mb(site.backup_mb)}</span><span class="db-name">${esc(site.backup_db || 'backup')} · ${esc(site.backup_host || '—')}</span>${online(site.backup_online)}</td>
-                <td><span class="heartbeat">${ago(site.age_sec)}</span><span class="db-name">${esc(clock(site.generated_at) || '—')}</span></td>
+                <td><span class="heartbeat">${ago(site.age_sec)}</span><span class="db-name">${esc(clock(site.received_at) || '—')}</span></td>
                 <td><div class="row-actions"><button data-token="${esc(site.id)}" type="button" title="Tampilkan token agent">Token</button>${visibleToken?.id === site.id ? `<span class="site-token" role="status">${esc(visibleToken.token)}</span>` : ''}<button data-edit="${esc(site.id)}" type="button">Edit</button><button data-delete="${esc(site.id)}" type="button">Hapus</button></div></td>
             </tr>`;
         }).join('');

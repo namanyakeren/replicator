@@ -1,11 +1,11 @@
 ﻿Replicator - daftar artefak rilis
-Dibuat      : 2026-12-01 22:48:35
-Agent       : 1.4.0
-Installer   : 1.4.0
+Dibuat      : 2026-12-02 01:16:56
+Agent       : 1.5.0
+Installer   : 1.5.0
 
 File di folder dist/:
-  replicator-agent.exe  2,381,312 byte  SHA256 4DD65BA247FADE31114C76368BC03AA3D1831E88D8AA620E350694C91DED8F37
-  replicator-setup.exe  4,435,456 byte  SHA256 327C50B2229D07F4A1B27C43F201E251C05C41453EAAB937CECD1A4B4EDD6DBE
+  replicator-agent.exe  2,432,512 byte  SHA256 E786BCCFA84AF1878F4D8E4B6AD3E0A7D557C7896E875739FB1053C703D91854
+  replicator-setup.exe  4,486,656 byte  SHA256 FC71FDE13C3AA139BF0024E3BECD8C80629225857321AE8E400EC7AF2EEAAC59
 
 Cara pakai:
   - Instalasi baru / update  : jalankan replicator-setup.exe

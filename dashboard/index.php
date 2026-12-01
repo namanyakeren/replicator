@@ -33,7 +33,7 @@ try {
         <div>
             <p class="kicker">REPLIKASI / OPERASIONAL</p>
             <h1>Pantauan site<span class="period">.</span></h1>
-            <p class="lede">Laporan dikirim agent ke dashboard: status replikasi, ukuran database, dan koneksi master/backup.</p>
+            <p class="lede">Status mesin, replikasi, dan database master/backup.</p>
         </div>
         <div class="intro-meta"><span>TERAKHIR DIPERBARUI</span><strong id="last-updated">Menunggu pemeriksaan pertama</strong><small>Muat ulang otomatis · 15 detik</small></div>
     </section>
@@ -50,7 +50,7 @@ try {
     <div id="status-banner" class="status-banner" role="status" hidden></div>
     <div class="table-wrap">
         <table>
-            <thead><tr><th>SITE</th><th>REPLIKASI</th><th>MASTER</th><th>BACKUP</th><th>TERAKHIR DICEK</th><th>AKSI</th></tr></thead>
+            <thead><tr><th>SITE / MESIN</th><th>REPLIKASI</th><th>MASTER</th><th>BACKUP</th><th>LAPORAN DITERIMA</th><th>AKSI</th></tr></thead>
             <tbody id="site-rows"><tr><td colspan="6" class="empty">Memuat status site…</td></tr></tbody>
         </table>
     </div>

@@ -388,6 +388,8 @@ unsafe fn show_menu(hwnd: HWND) {
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, mode_w.as_ptr());
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, table_w.as_ptr());
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, rows_w.as_ptr());
+    let delivery = to_wide(&format!("Dashboard: {}", truncate(&snap.dashboard, 100)));
+    AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, delivery.as_ptr());
     AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
 
     let start_w = to_wide("Mulai agent");
@@ -887,13 +889,14 @@ unsafe fn paint_monitor(hwnd: HWND) {
     } else {
         "Jendela ini diperbarui otomatis. Tutup jendela tidak menghentikan agent."
     };
-    draw_text(hdc, small_font, 22, 232, hint, COLOR_MUTED);
+    draw_text(hdc, small_font, 22, 232, &format!("Dashboard: {}", truncate(&snap.dashboard, 82)), COLOR_TEXT);
+    draw_text(hdc, small_font, 22, 250, hint, COLOR_MUTED);
 
     draw_text(
         hdc,
         small_font,
         22,
-        258,
+        270,
         &format!("Log: {}", ctx.log_dir.display()),
         COLOR_MUTED,
     );
@@ -1051,7 +1054,8 @@ fn tooltip() -> String {
             snap.table_total
         )
     };
-    truncate(&text, 120)
+    let delivery = snap.dashboard.split(" | ").next().unwrap_or("");
+    truncate(&format!("JSON: {} | {}", delivery, text), 120)
 }
 
 fn icon_kind(state: &str) -> usize {

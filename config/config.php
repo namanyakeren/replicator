@@ -162,7 +162,7 @@ function rep_dashboard_history_path($id)
 function rep_dashboard_ensure_data_dir()
 {
     $dir = rep_dashboard_data_dir();
-    if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
         throw new RuntimeException('Folder data tidak bisa dibuat: ' . $dir);
     }
     return $dir;
@@ -188,9 +188,9 @@ function rep_dashboard_store_report($id, array $report, $remoteIp)
     $json = json_encode($report, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     if ($json === false) throw new RuntimeException('Laporan tidak bisa diubah menjadi JSON.');
     $path = rep_dashboard_report_path($id);
-    $tmp = $path . '.tmp';
-    if (file_put_contents($tmp, $json, LOCK_EX) === false || !rename($tmp, $path)) {
-        @unlink($tmp);
+    $tmp = @tempnam(rep_dashboard_data_dir(), 'report-');
+    if ($tmp === false || @file_put_contents($tmp, $json) !== strlen($json) || !@rename($tmp, $path)) {
+        if ($tmp !== false) @unlink($tmp);
         throw new RuntimeException('Laporan tidak bisa disimpan. Periksa izin folder data.');
     }
     @chmod($path, 0600);
@@ -299,6 +299,8 @@ function rep_dashboard_evaluate(array $site, $report, $uptime = null)
         'id' => $site['id'],
         'name' => $site['name'],
         'agent_id' => null,
+        'hostname' => null,
+        'machine_online' => false,
         'version' => null,
         'health' => 'offline',
         'detail' => 'Belum ada laporan dari agent.',
@@ -339,6 +341,7 @@ function rep_dashboard_evaluate(array $site, $report, $uptime = null)
     $backup = isset($report['backup']) && is_array($report['backup']) ? $report['backup'] : array();
 
     $row['agent_id'] = isset($report['agent_id']) ? (string) $report['agent_id'] : null;
+    $row['hostname'] = isset($report['hostname']) ? (string) $report['hostname'] : null;
     $row['version'] = isset($report['version']) ? (string) $report['version'] : null;
     $row['generated_at'] = isset($report['generated_at']) ? (string) $report['generated_at'] : null;
     $row['received_at'] = isset($report['received_at']) ? (string) $report['received_at'] : null;
@@ -347,6 +350,7 @@ function rep_dashboard_evaluate(array $site, $report, $uptime = null)
     $interval = isset($report['interval_sec']) ? (int) $report['interval_sec'] : 60;
     $row['interval_sec'] = $interval > 0 ? $interval : 60;
     $row['stale_after_sec'] = max(90, $row['interval_sec'] * 3);
+    $row['machine_online'] = $row['age_sec'] <= $row['stale_after_sec'];
 
     $row['replication_state'] = isset($replication['state']) ? (string) $replication['state'] : null;
     $row['direction'] = isset($replication['direction']) ? (string) $replication['direction'] : null;
@@ -389,7 +393,7 @@ function rep_dashboard_evaluate(array $site, $report, $uptime = null)
     }
     $row['size_gap_warning'] = $gapWarning;
 
-    if ($row['age_sec'] > $row['stale_after_sec']) {
+    if (!$row['machine_online']) {
         $row['health'] = 'stale';
         $row['detail'] = 'Tidak ada laporan selama ' . rep_dashboard_age_text($row['age_sec'])
             . ' (batas ' . rep_dashboard_age_text($row['stale_after_sec']) . ').';
@@ -415,8 +419,8 @@ function rep_dashboard_evaluate(array $site, $report, $uptime = null)
         return $row;
     }
     if ($agentHealth === 'stopped' || $state === 'stopped' || $state === 'paused') {
-        $row['health'] = 'offline';
-        $row['detail'] = $message !== '' ? $message : 'Agent berhenti.';
+        $row['health'] = 'warning';
+        $row['detail'] = $message !== '' ? $message : 'Replikasi dijeda.';
         return $row;
     }
     if ($agentHealth === 'idle' || $state === 'idle' || $state === 'syncing' || $state === 'starting') {

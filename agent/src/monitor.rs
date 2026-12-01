@@ -2,19 +2,22 @@
 //! dashboard. Thread ini berjalan terpisah dari siklus replikasi supaya
 //! gangguan jaringan dashboard tidak memperlambat sinkronisasi.
 
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::{Read, Write};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use chrono::Utc;
+use chrono::{Local, NaiveDate, Utc};
 
 use crate::config::{Config, DbCfg, MonitorCfg};
 use crate::db;
 use crate::logger::Logger;
 use crate::status::AgentInfo;
 use crate::util;
+use crate::UiState;
 
 /// Versi format laporan. Dashboard menolak laporan dengan versi yang tidak
 /// dikenali agar perubahan format tidak merusak tampilan.
@@ -84,6 +87,7 @@ impl Probe {
 
 pub struct ReportInput<'a> {
     pub agent_id: &'a str,
+    pub hostname: &'a str,
     pub version: &'a str,
     pub generated_at: &'a str,
     pub interval_sec: u64,
@@ -135,6 +139,9 @@ pub fn build_report(input: &ReportInput) -> String {
             problems.push(message.to_string());
         }
     }
+    for problem in &mut problems {
+        problem.truncate(bounded(problem, 300).len());
+    }
     dedupe(&mut problems);
 
     let health = if !input.master.online || !input.backup.online {
@@ -173,6 +180,7 @@ pub fn build_report(input: &ReportInput) -> String {
         "  \"generated_at\": \"{}\",\n",
         util::json_escape(input.generated_at)
     ));
+    json.push_str(&format!("  \"hostname\": {},\n", json_opt_str(Some(bounded(input.hostname, 255)))));
     json.push_str(&format!("  \"interval_sec\": {},\n", input.interval_sec));
     json.push_str("  \"replication\": {\n");
     json.push_str(&format!("    \"health\": \"{}\",\n", health));
@@ -206,11 +214,11 @@ pub fn build_report(input: &ReportInput) -> String {
     ));
     json.push_str(&format!(
         "    \"message\": \"{}\",\n",
-        util::json_escape(&input.snapshot.message)
+        util::json_escape(bounded(&input.snapshot.message, 1000))
     ));
     json.push_str(&format!(
         "    \"last_error\": {},\n",
-        json_opt_str(input.snapshot.last_error.as_deref())
+        json_opt_str(input.snapshot.last_error.as_deref().map(|text| bounded(text, 1000)))
     ));
     json.push_str("    \"problems\": [");
     for (index, problem) in problems.iter().enumerate() {
@@ -257,11 +265,11 @@ fn push_probe(
 ) {
     json.push_str(&format!("  \"{}\": {{\n", key));
     json.push_str(&format!("    \"online\": {},\n", probe.online));
-    json.push_str(&format!("    \"host\": \"{}\",\n", util::json_escape(host)));
+    json.push_str(&format!("    \"host\": \"{}\",\n", util::json_escape(bounded(host, 255))));
     json.push_str(&format!("    \"port\": {},\n", port));
     json.push_str(&format!(
         "    \"database\": \"{}\",\n",
-        util::json_escape(database)
+        util::json_escape(bounded(database, 128))
     ));
     json.push_str(&format!(
         "    \"size_bytes\": {},\n",
@@ -273,7 +281,7 @@ fn push_probe(
     ));
     json.push_str(&format!(
         "    \"error\": {}\n",
-        json_opt_str(probe.error.as_deref())
+        json_opt_str(probe.error.as_deref().map(|text| bounded(text, 500)))
     ));
     json.push_str("  }");
 }
@@ -305,6 +313,14 @@ fn json_opt_str(value: Option<&str>) -> String {
     }
 }
 
+fn bounded(text: &str, max_bytes: usize) -> &str {
+    let mut end = text.len().min(max_bytes);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
 fn json_opt_u64(value: Option<u64>) -> String {
     value
         .map(|value| value.to_string())
@@ -325,44 +341,57 @@ impl MonitorHandle {
 
 pub fn start(
     config: &Config,
-    info: &AgentInfo,
     snapshot: Arc<Mutex<MonitorSnapshot>>,
     running: Arc<AtomicBool>,
     logger: Arc<Logger>,
+    ui: Option<Arc<Mutex<UiState>>>,
 ) -> Option<MonitorHandle> {
     if !config.monitor.remote() {
         return None;
     }
-    let mut config = config.clone();
-    config.agent_id = info.agent_id.clone();
-    let version = info.version.clone();
+    let config = config.clone();
+    let thread_ui = ui.clone();
+    let thread_logger = logger.clone();
     let thread = thread::Builder::new()
         .name("monitor-dashboard".to_string())
-        .spawn(move || run_loop(config, version, snapshot, running, logger))
-        .ok()?;
-    Some(MonitorHandle {
-        thread: Some(thread),
-    })
+        .spawn(move || run_loop(config, snapshot, Some(&running), &thread_logger, thread_ui.as_deref()));
+    match thread {
+        Ok(thread) => Some(MonitorHandle { thread: Some(thread) }),
+        Err(error) => {
+            let message = format!("Gagal memulai pengiriman: {}", error);
+            logger.warn(&message);
+            update_delivery(ui.as_deref(), message);
+            None
+        }
+    }
+}
+
+pub fn send_once(config: &Config, snapshot: Arc<Mutex<MonitorSnapshot>>, logger: &Logger) {
+    if config.monitor.remote() {
+        run_loop(config.clone(), snapshot, None, logger, None);
+    }
 }
 
 fn run_loop(
     config: Config,
-    version: String,
     snapshot: Arc<Mutex<MonitorSnapshot>>,
-    running: Arc<AtomicBool>,
-    logger: Arc<Logger>,
+    running: Option<&AtomicBool>,
+    logger: &Logger,
+    ui: Option<&Mutex<UiState>>,
 ) {
-    logger.info(&format!(
-        "monitor dashboard aktif: laporan tiap {} detik -> {}",
-        config.monitor.interval_sec, config.monitor.url
-    ));
+    let info = AgentInfo::from_config(&config);
+    let timeout = Duration::from_secs(config.monitor.timeout_sec);
+    let client = ureq::AgentBuilder::new().redirects(0)
+        .timeout_connect(timeout).timeout(timeout).build();
 
     let mut master_cache: Option<Probe> = None;
     let mut backup_cache: Option<Probe> = None;
     let mut last_size: Option<Instant> = None;
     let mut last_send_error: Option<String> = None;
+    let mut last_success = None;
+    let mut log_date = None;
 
-    while running.load(Ordering::SeqCst) {
+    while running.map_or(true, |flag| flag.load(Ordering::SeqCst)) {
         let now = Instant::now();
         let refresh_sizes = last_size
             .map(|last| now.duration_since(last) >= Duration::from_secs(config.monitor.size_refresh_sec))
@@ -372,12 +401,12 @@ fn run_loop(
             master_cache = Some(full_probe(
                 &config.master,
                 &config.master.database,
-                &logger,
+                logger,
             ));
             backup_cache = Some(full_probe(
                 &config.backup,
                 &config.backup.database,
-                &logger,
+                logger,
             ));
             last_size = Some(now);
         } else {
@@ -385,7 +414,7 @@ fn run_loop(
             backup_cache = Some(quick_probe(&config.backup, backup_cache.take()));
         }
 
-        if !running.load(Ordering::SeqCst) {
+        if running.is_some_and(|flag| !flag.load(Ordering::SeqCst)) {
             break;
         }
 
@@ -407,8 +436,9 @@ fn run_loop(
             error: Some("belum diperiksa".to_string()),
         });
         let body = build_report(&ReportInput {
-            agent_id: &config.agent_id,
-            version: &version,
+            agent_id: bounded(&info.agent_id, 64),
+            hostname: &info.hostname,
+            version: &info.version,
             generated_at: &generated_at,
             interval_sec: config.monitor.interval_sec,
             snapshot: &snapshot,
@@ -423,15 +453,19 @@ fn run_loop(
         });
 
         if let Some(path) = &config.monitor.report_file {
-            write_report_file(path, &body, &logger);
+            write_report_file(path, &body, logger);
         }
 
-        match send_report(&config.monitor, &body) {
-            Ok(()) => {
+        let result = send_report(&client, &config.monitor, &body);
+        let attempted_at = util::now_local();
+        let message = match result {
+            Ok(site) => {
                 if last_send_error.is_some() {
                     logger.info("koneksi ke dashboard pulih, laporan terkirim");
                 }
                 last_send_error = None;
+                last_success = Some(attempted_at.clone());
+                format!("Terkirim {} (site {})", attempted_at, site)
             }
             Err(error) => {
                 if last_send_error.as_deref() != Some(error.as_str()) {
@@ -439,18 +473,59 @@ fn run_loop(
                         "gagal mengirim laporan dashboard: {}", error
                     ));
                 }
+                let last = last_success.as_deref().unwrap_or("belum pernah");
+                let message = format!("Gagal {} | sukses terakhir: {} | {}", attempted_at, last, error);
                 last_send_error = Some(error);
+                message
             }
+        };
+        update_delivery(ui, message.clone());
+        if let Err(error) = write_delivery_log(&config.log.dir, &mut log_date, &message) {
+            logger.warn(&format!("gagal menulis atau membersihkan log dashboard: {}", error));
         }
 
-        sleep_interruptible(&config.monitor, &running);
+        let Some(running) = running else { break };
+        sleep_interruptible(now + Duration::from_secs(config.monitor.interval_sec), running);
     }
+}
 
-    logger.info("monitor dashboard berhenti");
+fn update_delivery(ui: Option<&Mutex<UiState>>, message: String) {
+    if let Some(ui) = ui {
+        ui.lock().unwrap_or_else(|poison| poison.into_inner()).dashboard = message;
+    }
+}
+
+fn write_delivery_log(dir: &Path, log_date: &mut Option<NaiveDate>, message: &str) -> std::io::Result<()> {
+    let today = Local::now().date_naive();
+    let mut file = OpenOptions::new().create(true).append(true)
+        .open(dir.join(format!("dashboard-{}.log", today)))?;
+    writeln!(file, "{message}")?;
+    if *log_date != Some(today) {
+        prune_delivery_logs(dir, today)?;
+        *log_date = Some(today);
+    }
+    Ok(())
+}
+
+fn prune_delivery_logs(dir: &Path, today: NaiveDate) -> std::io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let date = name.to_str().and_then(|name| name.strip_prefix("dashboard-"))
+            .and_then(|name| name.strip_suffix(".log"))
+            .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok());
+        if date.is_some_and(|date| (today - date).num_days() >= 30) && entry.file_type()?.is_file() {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
 }
 
 fn full_probe(cfg: &DbCfg, database: &str, logger: &Logger) -> Probe {
-    match db::connect(cfg, true, logger) {
+    let mut cfg = cfg.clone();
+    cfg.connect_timeout_sec = cfg.connect_timeout_sec.clamp(1, 3);
+    cfg.read_timeout_sec = if cfg.read_timeout_sec == 0 { 3 } else { cfg.read_timeout_sec.min(3) };
+    match db::connect(&cfg, true, logger) {
         Ok(mut conn) => match db::database_size(&mut conn, database) {
             Ok(bytes) => Probe {
                 online: true,
@@ -504,12 +579,8 @@ fn write_report_file(path: &std::path::Path, body: &str, logger: &Logger) {
     }
 }
 
-fn send_report(cfg: &MonitorCfg, body: &str) -> Result<(), String> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(cfg.timeout_sec))
-        .timeout(Duration::from_secs(cfg.timeout_sec))
-        .build();
-    let response = agent
+fn send_report(client: &ureq::Agent, cfg: &MonitorCfg, body: &str) -> Result<String, String> {
+    let response = client
         .post(&cfg.url)
         .set("Content-Type", "application/json; charset=utf-8")
         .set("Authorization", &format!("Bearer {}", cfg.token))
@@ -520,22 +591,50 @@ fn send_report(cfg: &MonitorCfg, body: &str) -> Result<(), String> {
             &format!("replicator-agent/{}", env!("CARGO_PKG_VERSION")),
         )
         .send_string(body);
-    match response {
-        Ok(response) => {
-            let status = response.status();
-            if (200..300).contains(&status) {
-                Ok(())
-            } else {
-                Err(format!("dashboard menjawab HTTP {}", status))
-            }
+    let response = match response {
+        Ok(response) | Err(ureq::Error::Status(_, response)) => response,
+        Err(ureq::Error::Transport(error)) => {
+            let detail = error.message().unwrap_or("").replace(&cfg.token, "[token]").replace(char::is_control, " ");
+            return Err(format!("koneksi dashboard {:?}: {}", error.kind(), bounded(&detail, 200)));
         }
-        Err(ureq::Error::Status(status, _)) => Err(format!("dashboard menjawab HTTP {}", status)),
-        Err(error) => Err(format!("tidak bisa menghubungi dashboard: {}", error)),
+    };
+    let status = response.status();
+    if (300..400).contains(&status) {
+        return Err(format!("HTTP {}: URL dialihkan; gunakan URL ingest akhir", status));
+    }
+    let mut bytes = Vec::new();
+    response.into_reader().take(8193).read_to_end(&mut bytes)
+        .map_err(|_| format!("HTTP {}: respons dashboard tidak terbaca", status))?;
+    parse_receipt(status, &bytes, &cfg.token)
+}
+
+fn parse_receipt(status: u16, body: &[u8], token: &str) -> Result<String, String> {
+    let value = if body.len() <= 8192 {
+        serde_json::from_slice::<serde_json::Value>(body).unwrap_or_default()
+    } else {
+        serde_json::Value::Null
+    };
+    if (200..300).contains(&status) {
+        let site = value["site"]["id"].as_str().unwrap_or("");
+        if value["ok"].as_bool() == Some(true)
+            && value["received_at"].as_str().is_some_and(|at| chrono::DateTime::parse_from_rfc3339(at).is_ok())
+            && !site.is_empty() && site.len() <= 32
+            && site.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+        {
+            return Ok(site.replace(token, "[token]"));
+        }
+        return Err(format!("HTTP {} tanpa konfirmasi simpan; periksa URL ingest dan proxy", status));
+    }
+    match value["error"].as_str() {
+        Some(error) => {
+            let detail = error.replace(token, "[token]").replace(char::is_control, " ");
+            Err(format!("HTTP {}: {}", status, bounded(&detail, 200)))
+        }
+        None => Err(format!("HTTP {}: periksa URL ingest, token, dan aturan proxy", status)),
     }
 }
 
-fn sleep_interruptible(cfg: &MonitorCfg, running: &AtomicBool) {
-    let deadline = Instant::now() + Duration::from_secs(cfg.interval_sec);
+fn sleep_interruptible(deadline: Instant, running: &AtomicBool) {
     while Instant::now() < deadline && running.load(Ordering::SeqCst) {
         let remaining = deadline.saturating_duration_since(Instant::now());
         thread::sleep(remaining.min(Duration::from_millis(500)));
@@ -549,6 +648,30 @@ fn now_iso() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delivery_requires_storage_receipt_and_redacts_errors() {
+        assert!(parse_receipt(200, b"<html>Login</html>", "test-token").is_err());
+        assert_eq!(parse_receipt(200, br#"{"ok":true,"site":{"id":"site-a"},"received_at":"2026-01-01T00:00:00Z"}"#, "test-token").unwrap(), "site-a");
+        assert_eq!(parse_receipt(401, br#"{"error":"token test-token ditolak"}"#, "test-token").unwrap_err(), "HTTP 401: token [token] ditolak");
+        assert_eq!(bounded("aé", 2), "a");
+    }
+
+    #[test]
+    fn deletes_only_expired_delivery_logs() {
+        let pid = std::process::id();
+        let dir = std::env::temp_dir().join(format!("replicator-logs-{pid}"));
+        fs::create_dir(&dir).unwrap();
+        let expired = dir.join("dashboard-2026-11-02.log");
+        let recent = dir.join("dashboard-2026-11-03.log");
+        let other = dir.join("agent.log");
+        for path in [&expired, &recent, &other] {
+            fs::write(path, "log").unwrap();
+        }
+        prune_delivery_logs(&dir, NaiveDate::from_ymd_opt(2026, 12, 2).unwrap()).unwrap();
+        assert!(!expired.exists() && recent.exists() && other.exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     fn snapshot(state: &str) -> MonitorSnapshot {
         MonitorSnapshot {
@@ -576,6 +699,7 @@ mod tests {
         let snap = snapshot("ok");
         let body = build_report(&ReportInput {
             agent_id: "site-a",
+            hostname: "server-a",
             version: "1.3.0",
             generated_at: "2026-01-01T00:00:00Z",
             interval_sec: 60,
@@ -590,6 +714,7 @@ mod tests {
             backup_db: "appdb",
         });
         assert!(body.contains("\"schema_version\": 1"));
+        assert!(body.contains("\"hostname\": \"server-a\""));
         assert!(body.contains("\"health\": \"ok\""));
         assert!(body.contains("\"size_bytes\": 1000"));
         assert!(body.contains("\"size_gap_bytes\": 0"));
@@ -603,7 +728,8 @@ mod tests {
         let snap = snapshot("ok");
         let body = build_report(&ReportInput {
             agent_id: "site-a",
-            version: "1.3.0",
+            hostname: "server-a",
+            version: "1.5.0",
             generated_at: "2026-01-01T00:00:00Z",
             interval_sec: 60,
             snapshot: &snap,
@@ -627,6 +753,7 @@ mod tests {
         let snap = snapshot("ok");
         let body = build_report(&ReportInput {
             agent_id: "site-a",
+            hostname: "server-a",
             version: "1.3.0",
             generated_at: "2026-01-01T00:00:00Z",
             interval_sec: 60,
