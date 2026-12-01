@@ -135,6 +135,11 @@ report_file = "logs/report.json"
 - `timeout_sec`: batas waktu koneksi ke dashboard.
 - `report_file`: salinan laporan terakhir untuk diagnosa lokal.
 
+Pada agent Windows, HTTPS menggunakan certificate store Windows (Schannel).
+Karena itu sertifikat dashboard harus dipercaya oleh Windows pada komputer site;
+sertifikat VPN internal perlu dipasang ke **Trusted Root Certification
+Authorities** jika bukan CA publik.
+
 Agent mengirim header `Authorization: Bearer <token>`; token tidak pernah
 ditaruh di URL. Agent juga mengirim `X-Replicator-Token` sebagai cadangan
 untuk Apache/proxy yang menghapus header `Authorization` sebelum PHP. Bila

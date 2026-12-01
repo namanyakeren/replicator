@@ -248,6 +248,7 @@ bila perlu.
 
 | Versi | Perubahan utama |
 |---|---|
+| `1.5.1` | Memperbaiki konfigurasi backend TLS HTTPS agent agar memakai Windows Schannel. |
 | `1.5.0` | Perbaikan ingest status awal, indikator heartbeat mesin, konfirmasi simpan JSON di tray, dan log pengiriman harian 30 hari. Perbarui juga dashboard agar indikator mesin tersedia. |
 | `1.4.0` | Retensi 30 hari: file log rotasi (`[logging] retention_days`) dan riwayat schema `_rep` (`[status] event_retention_days`, `[status] cycle_retention_days`) dihapus otomatis berdasarkan tanggal. |
 | `1.3.0` | Push monitoring: agent mengirim laporan JSON (status, masalah, ukuran DB master/backup, online/offline) ke dashboard; dashboard tidak lagi membuka koneksi MySQL site. |

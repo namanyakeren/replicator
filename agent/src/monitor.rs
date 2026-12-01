@@ -381,7 +381,18 @@ fn run_loop(
 ) {
     let info = AgentInfo::from_config(&config);
     let timeout = Duration::from_secs(config.monitor.timeout_sec);
-    let client = ureq::AgentBuilder::new().redirects(0)
+    let tls = match ureq::native_tls::TlsConnector::new() {
+        Ok(tls) => tls,
+        Err(error) => {
+            let message = format!("TLS Windows tidak tersedia: {}", error);
+            logger.error(&message);
+            update_delivery(ui, message);
+            return;
+        }
+    };
+    let client = ureq::AgentBuilder::new()
+        .tls_connector(Arc::new(tls))
+        .redirects(0)
         .timeout_connect(timeout).timeout(timeout).build();
 
     let mut master_cache: Option<Probe> = None;
@@ -655,6 +666,11 @@ mod tests {
         assert_eq!(parse_receipt(200, br#"{"ok":true,"site":{"id":"site-a"},"received_at":"2026-01-01T00:00:00Z"}"#, "test-token").unwrap(), "site-a");
         assert_eq!(parse_receipt(401, br#"{"error":"token test-token ditolak"}"#, "test-token").unwrap_err(), "HTTP 401: token [token] ditolak");
         assert_eq!(bounded("aé", 2), "a");
+    }
+
+    #[test]
+    fn https_tls_connector_is_available() {
+        assert!(ureq::native_tls::TlsConnector::new().is_ok());
     }
 
     #[test]
