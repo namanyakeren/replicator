@@ -225,6 +225,7 @@ try {
         $input = api_input();
         $id = isset($input['id']) ? (string) $input['id'] : '';
         if (!isset($sites[$id])) api_json(404, array('error' => 'Site not found.'));
+        if ($sites[$id]['token'] === '') $sites[$id] = rep_dashboard_save_site(array('id' => $id, 'name' => $sites[$id]['name']));
         api_json(200, array('id' => $id, 'token' => $sites[$id]['token']));
     }
 

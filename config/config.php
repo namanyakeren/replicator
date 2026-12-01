@@ -28,7 +28,7 @@ function rep_dashboard_sites()
 {
     $path = rep_dashboard_registry_path();
     if (!is_file($path)) return array();
-    $sections = parse_ini_file($path, true, INI_SCANNER_NORMAL);
+    $sections = @parse_ini_file($path, true, INI_SCANNER_NORMAL);
     if (!is_array($sections)) throw new RuntimeException('Cannot parse ' . $path);
     $sites = array();
     foreach ($sections as $section => $values) {
@@ -62,7 +62,7 @@ function rep_dashboard_write_sites(array $sites)
     }
     $path = rep_dashboard_registry_path();
     $tmp = $path . '.tmp';
-    if (file_put_contents($tmp, $text, LOCK_EX) === false || !rename($tmp, $path)) {
+    if (@file_put_contents($tmp, $text, LOCK_EX) === false || !@rename($tmp, $path)) {
         @unlink($tmp);
         throw new RuntimeException('Cannot save site registry; make config/ writable by the PHP process.');
     }

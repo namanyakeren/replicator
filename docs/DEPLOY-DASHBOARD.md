@@ -54,7 +54,16 @@ podman compose up -d --build
 ```
 
 Compose memasang `deploy/podman/config` dan `deploy/podman/data` sebagai volume
-persisten.
+persisten. Proses PHP di container harus bisa membaca dan menulis folder
+`deploy/podman/config` serta `deploy/podman/data`. Untuk Podman rootless,
+buat folder data bila belum ada, lalu atur pemilik volume untuk UID/GID PHP:
+
+```sh
+mkdir -p deploy/podman/config deploy/podman/data
+podman unshare chown -R 33:33 deploy/podman/config deploy/podman/data
+```
+
+Jangan mount `sites.ini` read-only atau membuat token world-readable.
 
 ## Tambah site dan token
 

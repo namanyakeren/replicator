@@ -18,8 +18,8 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title>Replicator / Monitor</title>
-    <link rel="stylesheet" href="assets/app.css?v=4">
-    <script src="assets/app.js?v=4" defer></script>
+    <link rel="stylesheet" href="assets/app.css?v=5">
+    <script src="assets/app.js?v=5" defer></script>
 </head>
 <body>
 <header class="masthead">

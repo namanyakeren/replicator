@@ -9,3 +9,5 @@
 .online-unknown{color:var(--muted)}
 .form-note{margin:14px 0 0;padding:9px 11px;background:var(--soft);color:var(--muted);font-size:11px;line-height:1.4}
 .form-note strong{color:var(--ink)}
+
+.site-token{display:block;max-width:220px;overflow-wrap:anywhere;font:11px var(--mono);user-select:all}

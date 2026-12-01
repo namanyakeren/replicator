@@ -1,13 +1,26 @@
 <?php
+// Keep registry tests away from live site tokens.
+$testDir = sys_get_temp_dir() . '/replicator-test-' . getmypid();
+if (!mkdir($testDir, 0700) && !is_dir($testDir)) throw new RuntimeException('Cannot create test directory.');
+putenv('REPLICATOR_SITES_FILE=' . $testDir . '/sites.ini');
+putenv('REPLICATOR_DATA_DIR=' . $testDir);
 define('REP_APP', true);
 require dirname(__DIR__) . '/config/config.php';
 
 $path = rep_dashboard_registry_path();
-$original = is_file($path) ? file_get_contents($path) : null;
 $testId = 'dashboard_test_' . getmypid();
 $otherId = $testId . '_b';
 
 try {
+    file_put_contents($path, "[site:legacy]\nname = \"Legacy\"\n");
+    $legacy = rep_dashboard_save_site(array('id' => 'legacy', 'name' => 'Legacy'));
+    if (!rep_dashboard_token_valid($legacy['token']) || rep_dashboard_find_site_by_token($legacy['token'])['id'] !== 'legacy') {
+        throw new RuntimeException('Site lama tanpa token gagal dibuatkan token.');
+    }
+    $auto = rep_dashboard_save_site(array('id' => 'auto', 'name' => 'Auto', 'token' => ''));
+    if (!rep_dashboard_token_valid($auto['token']) || rep_dashboard_sites()['auto']['token'] !== $auto['token']) {
+        throw new RuntimeException('Token otomatis tidak tersimpan.');
+    }
     $created = rep_dashboard_save_site(array(
         'id' => $testId,
         'name' => 'Dashboard Test',
@@ -88,14 +101,24 @@ try {
 
     rep_dashboard_delete_site($testId);
     if (isset(rep_dashboard_sites()[$testId])) throw new RuntimeException('Hapus site gagal.');
+
+    chmod($testDir, 0500);
+    ob_start();
+    try {
+        rep_dashboard_save_site(array('id' => 'readonly', 'name' => 'Read Only'));
+        throw new RuntimeException('Registry read-only seharusnya ditolak.');
+    } catch (RuntimeException $error) {
+        if (strpos($error->getMessage(), 'Cannot save site registry') === false) throw $error;
+    } finally {
+        $output = ob_get_clean();
+        chmod($testDir, 0700);
+    }
+    if ($output !== '') throw new RuntimeException('Warning PHP bocor ke respons JSON.');
     echo "Dashboard registry + evaluasi laporan: OK\n";
 } finally {
-    if ($original === null) {
-        @unlink($path);
-    } else {
-        file_put_contents($path, $original, LOCK_EX);
-        @chmod($path, 0600);
-    }
+    @unlink($path);
+    @unlink($path . '.tmp');
     @unlink(rep_dashboard_report_path($testId));
     @unlink(rep_dashboard_history_path($testId));
+    @rmdir($testDir);
 }

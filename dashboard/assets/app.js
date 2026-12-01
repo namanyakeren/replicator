@@ -4,6 +4,7 @@
     const dialog = $('#site-dialog');
     const form = $('#site-form');
     let sites = [];
+    let visibleToken = null;
 
     const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const HEALTH = {
@@ -72,7 +73,7 @@
                 <td><span class="db-size">${mb(site.master_mb)}</span><span class="db-name">${esc(site.master_db || 'master')} · ${esc(site.master_host || '—')}</span>${online(site.master_online)}</td>
                 <td><span class="db-size">${mb(site.backup_mb)}</span><span class="db-name">${esc(site.backup_db || 'backup')} · ${esc(site.backup_host || '—')}</span>${online(site.backup_online)}</td>
                 <td><span class="heartbeat">${ago(site.age_sec)}</span><span class="db-name">${esc(clock(site.generated_at) || '—')}</span></td>
-                <td><div class="row-actions"><button data-token="${esc(site.id)}" type="button" title="Tampilkan token agent">Token</button><button data-edit="${esc(site.id)}" type="button">Edit</button><button data-delete="${esc(site.id)}" type="button">Hapus</button></div></td>
+                <td><div class="row-actions"><button data-token="${esc(site.id)}" type="button" title="Tampilkan token agent">Token</button>${visibleToken?.id === site.id ? `<span class="site-token" role="status">${esc(visibleToken.token)}</span>` : ''}<button data-edit="${esc(site.id)}" type="button">Edit</button><button data-delete="${esc(site.id)}" type="button">Hapus</button></div></td>
             </tr>`;
         }).join('');
     };
@@ -88,7 +89,7 @@
     };
     const apiPost = async (action, body) => {
         const response = await fetch(`api.php?action=${action}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-        const result = await response.json();
+        const result = await response.json().catch(() => { throw new Error(`API mengembalikan respons bukan JSON (HTTP ${response.status}). Periksa log PHP dan izin tulis registry site.`); });
         if (!response.ok) throw new Error(result.error || 'Permintaan gagal.');
         return result;
     };
@@ -100,12 +101,6 @@
         form.elements.name.value = site?.name || '';
         form.elements.token.value = '';
         dialog.showModal();
-    };
-    const showToken = (id) => {
-        return apiPost('token', {id}).then((result) => {
-            const site = sites.find(item => item.id === id);
-            setBanner(`Token agent ${site?.name || id}: ${result.token}`);
-        });
     };
     $('#add-site').addEventListener('click', () => openForm());
     $('#refresh-now').addEventListener('click', refresh);
@@ -124,7 +119,15 @@
         const token = event.target.closest('[data-token]');
         if (token) {
             token.disabled = true;
-            try { await showToken(token.dataset.token); }
+            try {
+                const result = await apiPost('token', {id: token.dataset.token});
+                visibleToken = {id: token.dataset.token, token: result.token};
+                const display = token.parentElement.querySelector('.site-token') || document.createElement('span');
+                display.className = 'site-token';
+                display.setAttribute('role', 'status');
+                display.textContent = result.token;
+                token.after(display);
+            }
             catch (error) { setBanner(error.message); }
             token.disabled = false;
         }
@@ -132,6 +135,7 @@
         if (del && confirm(`Hapus ${sites.find(site => site.id === del.dataset.delete)?.name || 'site ini'} dari dashboard? Laporan dan riwayatnya juga dihapus.`)) {
             try {
                 await apiPost('delete', {id: del.dataset.delete});
+                if (visibleToken?.id === del.dataset.delete) visibleToken = null;
                 await refresh();
             } catch (error) {
                 setBanner(error.message);
@@ -143,6 +147,7 @@
         const data = Object.fromEntries(new FormData(form).entries());
         try {
             const result = await apiPost('save', data);
+            visibleToken = null;
             dialog.close();
             await refresh();
             setBanner(`Site "${result.site.name}" disimpan. Token agent: ${result.token} — salin ke installer atau bagian [monitor] di agent.ini.`);
