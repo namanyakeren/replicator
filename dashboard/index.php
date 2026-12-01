@@ -1,6 +1,7 @@
 <?php
 define('REP_APP', true);
 require getenv('REPLICATOR_CONFIG_FILE') ?: dirname(__DIR__) . '/config/config.php';
+rep_dashboard_require_admin();
 
 try {
     $sites = rep_dashboard_sites();

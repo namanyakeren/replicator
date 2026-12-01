@@ -1,0 +1,16 @@
+services:
+  dashboard:
+    build:
+      context: ../..
+      dockerfile: deploy/podman/Containerfile
+    ports:
+      - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8089}:80"
+    volumes:
+      - ./config:/var/www/config
+      - ./data:/var/www/data
+    environment:
+      REPLICATOR_CONFIG_FILE: /var/www/replicator-config.php
+      REPLICATOR_SITES_FILE: /var/www/config/sites.ini
+      REPLICATOR_DATA_DIR: /var/www/data
+      DASHBOARD_ADMIN_PASSWORD: ${DASHBOARD_ADMIN_PASSWORD:?Set a strong DASHBOARD_ADMIN_PASSWORD in deploy/docker/.env}
+    restart: unless-stopped

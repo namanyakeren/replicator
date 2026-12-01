@@ -45,7 +45,34 @@ document root `dashboard/`. `data/` sengaja berada di luar document root. Bila
 memakai Apache, `.htaccess` proyek sudah meneruskan header `Authorization` ke PHP
 dan memblokir akses langsung ke `data/`.
 
-Docker/Podman:
+## Docker production di belakang Cloudflare
+
+Origin harus dilayani melalui HTTPS Cloudflare. Gunakan **Cloudflare Tunnel**
+atau reverse proxy lokal yang menuju `http://127.0.0.1:8089`; jangan buka port
+origin Docker langsung ke internet. Siapkan password admin sebelum menjalankan:
+
+```sh
+cp deploy/docker/.env.example deploy/docker/.env
+# isi DASHBOARD_ADMIN_PASSWORD dengan password panjang dan acak
+docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build
+```
+
+Docker membuat folder `deploy/docker/config` dan `deploy/docker/data` sebagai
+volume persisten. Startup container menyesuaikan pemilik folder ke `www-data`
+agar tambah/hapus site berfungsi; token dan laporan tidak disimpan dalam image.
+Jangan menghapus kedua folder saat upgrade. Dashboard (halaman dan API selain
+`ingest`) dilindungi HTTP Basic Auth: username `admin` dan password dari
+`DASHBOARD_ADMIN_PASSWORD`. Atur Cloudflare Access untuk operator jika tersedia,
+tetapi **jangan** pasang challenge/login Cloudflare pada path
+`/api.php?action=ingest`: agent mengirim Bearer token sendiri dan tidak dapat
+menjawab challenge. Jangan aktifkan cache Cloudflare untuk halaman atau API.
+
+Pada installer atau `[monitor] url`, gunakan URL publik final
+`https://<domain>/api.php?action=ingest` (bukan localhost atau port Docker).
+Sertifikat HTTPS harus valid bagi mesin agent. Pastikan `Authorization: Bearer`
+diteruskan Cloudflare ke origin; `401` berarti token salah atau header hilang.
+
+Podman (jaringan lokal):
 
 ```sh
 cd deploy/podman
@@ -144,8 +171,9 @@ diabaikan; hanya field yang divalidasi yang disimpan.
 
 ## Keamanan
 
-- Dashboard belum memakai login aplikasi. Jangan mempublikasikannya ke internet;
-  batasi ke VPN/LAN atau lindungi dengan HTTPS + autentikasi di reverse proxy.
+- Docker production mewajibkan password admin pada halaman/API operator;
+  endpoint ingest tetap publik untuk agent dan dilindungi token per site.
+  Jangan membuka origin Docker ke internet atau mempublikasikan token.
 - `config/sites.ini` berisi token agent. Perlakukan seperti kata sandi.
 - `data/` berisi laporan dan riwayat. Jangan disajikan langsung oleh web server.
 - Gunakan `https://` pada `[monitor] url` bila laporan melewati jaringan publik.

@@ -175,6 +175,7 @@ try {
     $sites = rep_dashboard_sites();
     $action = isset($_GET['action']) ? (string) $_GET['action'] : 'status';
     $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($action !== 'ingest') rep_dashboard_require_admin();
 
     if ($action === 'status' && $method === 'GET') {
         $result = array();

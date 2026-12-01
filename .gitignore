@@ -21,6 +21,9 @@ config.ini
 config/agent.ini
 config/sites.ini
 deploy/podman/.env
+deploy/docker/.env
+deploy/docker/config/
+deploy/docker/data/
 dashboard/config.ini
 
 # Data runtime dashboard

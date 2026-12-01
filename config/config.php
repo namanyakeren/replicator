@@ -17,6 +17,18 @@ function rep_dashboard_registry_path()
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'sites.ini';
 }
 
+function rep_dashboard_require_admin()
+{
+    $password = getenv('DASHBOARD_ADMIN_PASSWORD');
+    if ($password === false || $password === '') return;
+    $supplied = isset($_SERVER['PHP_AUTH_PW']) ? (string) $_SERVER['PHP_AUTH_PW'] : '';
+    if (isset($_SERVER['PHP_AUTH_USER']) && $_SERVER['PHP_AUTH_USER'] === 'admin'
+        && hash_equals($password, $supplied)) return;
+    header('WWW-Authenticate: Basic realm="Replicator Dashboard"');
+    http_response_code(401);
+    exit;
+}
+
 function rep_dashboard_data_dir()
 {
     $configured = getenv('REPLICATOR_DATA_DIR');

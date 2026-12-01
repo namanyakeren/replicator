@@ -1,0 +1,9 @@
+config/sites.ini
+config/agent.ini
+deploy/docker/config/
+deploy/docker/data/
+deploy/docker/.env
+deploy/podman/config/
+deploy/podman/data/
+deploy/podman/.env
+data/
