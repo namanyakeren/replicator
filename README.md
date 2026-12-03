@@ -63,9 +63,9 @@ Replicator menyalin data dari **satu MySQL master** ke **satu MySQL backup** di 
 
 - Satu dashboard untuk banyak site.
 - Menerima laporan JSON dari agent (push); tidak membuka koneksi MySQL ke site.
-- Tambah, edit, dan hapus site dari halaman utama; setiap site punya token agent unik.
+- Tambah, edit, dan hapus site dari halaman utama; setiap site punya nomor unik dan token agent.
 - Status replikasi, masalah, ukuran database master/backup (MB), online/offline, dan waktu cek terakhir.
-- Deteksi laporan basi (stale) dan riwayat sehat 24 jam.
+- Deteksi status tidak ada pembaruan (stale) dan riwayat sehat 24 jam.
 - Polling berkala dan tema terang/gelap.
 - Tanpa login; batasi akses dashboard ke jaringan tepercaya.
 - Tidak membutuhkan framework, Composer, ekstensi MySQL, atau build frontend.
@@ -110,8 +110,8 @@ Dashboard mencocokkan token ke site, memvalidasi laporan, lalu menyimpannya di
 
 Ukuran database dihitung ulang paling sering setiap 5 menit; di antaranya agent
 hanya mengecek TCP, sehingga query `information_schema` tidak terlalu sering.
-Dashboard menandai site **BASI** bila tidak ada laporan lebih dari 3× interval
-(minimal 90 detik).
+Dashboard menandai site **TIDAK ADA PEMBARUAN** bila tidak ada laporan lebih dari
+3× interval (minimal 90 detik).
 
 ---
 
@@ -143,7 +143,7 @@ replicator/
 │  └─ assets/                     # Swiss editorial UI + polling client
 ├─ config/
 │  ├─ agent.example.ini           # Template environment agent
-│  └─ sites.ini                   # Lokal; nama + token site (diabaikan Git)
+│  └─ sites.ini                   # Lokal; nomor, nama + token site (diabaikan Git)
 ├─ data/                          # Lokal; laporan + riwayat 24 jam (diabaikan Git)
 ├─ docs/
 │  ├─ DEPLOY-AGENT.md             # Tutorial deploy agent + mode darurat
@@ -402,9 +402,10 @@ dan disimpan di `config/sites.ini`.
 
 ## Dashboard site registry
 
-Tambahkan site pada halaman utama. Setiap entri berisi nama site dan token agent
-unik. Token disimpan di `config/sites.ini` dan disalin ke `[monitor]` pada
-`agent.ini`. Agent mengirim laporan dengan header `Authorization: Bearer`.
+Tambahkan site pada halaman utama. Setiap entri memiliki nomor site yang dapat
+diatur, nama, dan token agent unik. Token disimpan di `config/sites.ini` dan
+disalin ke `[monitor]` pada `agent.ini`. Agent mengirim laporan dengan header
+`Authorization: Bearer`.
 Penghapusan dari dashboard hanya menghapus entri registry, laporan, dan riwayat;
 bukan data MySQL.
 
@@ -767,7 +768,7 @@ setengah tertulis. Tunggu satu siklus atau lihat progres di monitor.
 - `429`: laporan datang kurang dari 1 detik setelah laporan sebelumnya. Naikkan
   `[monitor] interval_sec`.
 
-### Dashboard menampilkan **BASI** / laporan lama
+### Dashboard menampilkan **TIDAK ADA PEMBARUAN**
 
 - Agent mati, hang, atau komputer sleep.
 - Jaringan VPN/proxy ke dashboard putus.

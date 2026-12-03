@@ -226,7 +226,7 @@ try {
         $input = api_input();
         $saved = rep_dashboard_save_site($input);
         api_json(200, array(
-            'site' => array('id' => $saved['id'], 'name' => $saved['name']),
+            'site' => array('id' => $saved['id'], 'name' => $saved['name'], 'number' => $saved['number']),
             'token' => $saved['token'],
         ));
     }

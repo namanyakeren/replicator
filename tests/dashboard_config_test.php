@@ -6,6 +6,7 @@ putenv('REPLICATOR_SITES_FILE=' . $testDir . '/sites.ini');
 putenv('REPLICATOR_DATA_DIR=' . $testDir);
 define('REP_APP', true);
 require dirname(__DIR__) . '/config/config.php';
+if (REP_DASHBOARD_VERSION !== '1.6.8') throw new RuntimeException('Versi dashboard tidak sesuai.');
 
 $path = rep_dashboard_registry_path();
 $testId = 'dashboard_test_' . getmypid();
@@ -29,6 +30,9 @@ try {
     if ($created['token'] !== 'test-token-12345678') {
         throw new RuntimeException('Token baru tidak tersimpan.');
     }
+    if ($legacy['number'] !== 1 || $auto['number'] !== 2 || $created['number'] !== 3) {
+        throw new RuntimeException('Nomor site otomatis harus mengikuti site yang sudah terdaftar.');
+    }
     $loaded = rep_dashboard_sites();
     if (($loaded[$testId]['token'] ?? null) !== 'test-token-12345678') {
         throw new RuntimeException('Token tidak terbaca kembali.');
@@ -50,8 +54,19 @@ try {
     ));
     $loaded = rep_dashboard_sites();
     if ($loaded[$testId]['name'] !== 'Dashboard Test Edited'
-        || $loaded[$testId]['token'] !== 'test-token-12345678') {
-        throw new RuntimeException('Edit site tidak mempertahankan token lama.');
+        || $loaded[$testId]['token'] !== 'test-token-12345678' || $loaded[$testId]['number'] !== 3) {
+        throw new RuntimeException('Edit site tidak mempertahankan token dan nomor lama.');
+    }
+
+    $custom = rep_dashboard_save_site(array('id' => $otherId, 'name' => 'Custom Number', 'number' => '40'));
+    if ($custom['number'] !== 40) throw new RuntimeException('Nomor site custom tidak tersimpan.');
+    $custom = rep_dashboard_save_site(array('id' => $otherId, 'name' => 'Custom Number Edited', 'number' => '41'));
+    if ($custom['number'] !== 41) throw new RuntimeException('Edit nomor site custom gagal.');
+    try {
+        rep_dashboard_save_site(array('id' => 'duplicate_number', 'name' => 'Duplicate Number', 'number' => '41'));
+        throw new RuntimeException('Nomor site ganda seharusnya ditolak.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Nomor site sudah dipakai.') throw $error;
     }
 
     $duplicate = false;
@@ -104,10 +119,15 @@ try {
         throw new RuntimeException('Database offline tidak berarti mesin kehilangan sinyal.');
     }
 
-    $report['received_at_epoch'] = time() - 600;
+    $report['master']['online'] = true;
+    $report['backup']['online'] = false;
+    $report['received_at_epoch'] = time() - 23 * 3600;
     $stale = rep_dashboard_evaluate($loaded[$testId], $report);
     if ($stale['health'] !== 'stale' || $stale['machine_online'] !== false) {
-        throw new RuntimeException('Laporan lama seharusnya berstatus basi dan mesin tanpa sinyal.');
+        throw new RuntimeException('Laporan lama seharusnya melewati batas waktu dan mesin tanpa sinyal.');
+    }
+    if ($stale['master_online'] !== null || $stale['backup_online'] !== null) {
+        throw new RuntimeException('Laporan yang melewati batas waktu tidak boleh menentukan status koneksi database saat ini.');
     }
 
     rep_dashboard_delete_site($testId);
@@ -129,6 +149,7 @@ try {
 } finally {
     @unlink($path);
     @unlink($path . '.tmp');
+    @unlink($path . '.lock');
     @unlink(rep_dashboard_report_path($testId));
     @unlink(rep_dashboard_history_path($testId));
     @rmdir($testDir);

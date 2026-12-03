@@ -742,7 +742,7 @@ installer versi lama, kolom baru pada schema status (mis. `direction` dan
 | Ingest ditolak `401` | Token kosong/salah | Salin ulang token dari tombol **Token** di dashboard |
 | Ingest ditolak `422` | `schema_version` laporan tidak didukung | Samakan versi agent dan dashboard |
 | Ingest ditolak `429` | Laporan terlalu sering | Naikkan `[monitor] interval_sec` |
-| Site berstatus **BASI** | Agent keluar / komputer sleep / jaringan putus | Buka tray, cek `agent.log`, mulai ulang agent |
+| Site berstatus **TIDAK ADA PEMBARUAN** | Agent keluar / komputer sleep / jaringan putus | Buka tray, cek `agent.log`, mulai ulang agent |
 | Ukuran DB `—` | Database offline atau query ukuran gagal | Cek status online dan pesan masalah di baris site |
 | Tabel `error` | Struktur tabel berbeda / tipe tidak didukung | Lihat `last_error` di `_rep_<site>.table_status` |
 | Semua tabel `idle` | Tidak ada perubahan dan verifikasi belum jalan | Normal; tunggu `[verify] interval_sec` |

@@ -25,13 +25,13 @@
         warning: 'PERINGATAN',
         error: 'ERROR',
         pending: 'PENDING',
-        stale: 'BASI',
+        stale: 'TIDAK ADA PEMBARUAN',
         offline: 'OFFLINE',
     };
     const number = new Intl.NumberFormat('id-ID', {minimumFractionDigits: 1, maximumFractionDigits: 2});
     const mb = (value) => value === null || value === undefined ? '—' : `${number.format(Number(value))} MB`;
     const online = (value, offlineLabel = 'OFFLINE') => value === null || value === undefined
-        ? '<span class="online-tag online-unknown">—</span>'
+        ? '<span class="online-tag online-unknown">TIDAK TERKONFIRMASI</span>'
         : value
             ? '<span class="online-tag online-up"><i></i>ONLINE</span>'
             : `<span class="online-tag online-down"><i></i>${offlineLabel}</span>`;
@@ -60,11 +60,12 @@
     const renderSites = () => {
         const query = searchQuery.trim().toLocaleLowerCase('id-ID');
         const healthOrder = {error: 0, offline: 1, stale: 2, warning: 3, pending: 4, healthy: 5};
-        const filtered = sites.filter(site => [site.name, site.hostname, site.id, site.agent_id, site.master_host, site.backup_host]
+        const filtered = sites.filter(site => [site.number, `#${site.number}`, site.name, site.hostname, site.id, site.agent_id, site.master_host, site.backup_host]
             .some(value => String(value ?? '').toLocaleLowerCase('id-ID').includes(query)));
         const visibleSites = sortMode === 'input'
             ? filtered
             : [...filtered].sort((a, b) => {
+                if (sortMode === 'number') return (Number(a.number) || Infinity) - (Number(b.number) || Infinity);
                 if (sortMode === 'name') return String(a.name).localeCompare(String(b.name), 'id');
                 if (sortMode === 'health') return (healthOrder[a.health] ?? 3) - (healthOrder[b.health] ?? 3) || String(a.name).localeCompare(String(b.name), 'id');
                 const ageA = a.age_sec === null || a.age_sec === undefined ? Infinity : Number(a.age_sec);
@@ -82,17 +83,18 @@
             const uptime = site.uptime_24h === null || site.uptime_24h === undefined
                 ? 'Riwayat 24 jam belum tersedia'
                 : `24 jam: ${number.format(site.uptime_24h)}% sehat · ${site.history_samples} sampel`;
-            const cause = site.problems && site.problems.length ? `Penyebab: ${site.problems[0]}` : '';
+            const cause = site.problems && site.problems.length
+                ? `${site.health === 'stale' ? 'Laporan terakhir' : 'Penyebab'}: ${site.problems[0]}` : '';
             const expanded = siteView === 'detail' || rows.dataset.expanded === site.id;
             return `<article class="site-card${expanded ? ' is-expanded' : ''}" data-site-card="${esc(site.id)}">
                 <button class="site-summary" type="button" data-toggle-site="${esc(site.id)}" aria-expanded="${expanded}" aria-label="${expanded ? 'Tutup' : 'Buka'} detail ${esc(site.name)}">
-                    <span class="site-summary-name">${esc(site.name)}</span>
+                    <span class="site-summary-name"><b class="site-number">#${esc(site.number)}</b>${esc(site.name)}</span>
                     <span class="site-summary-status">${healthTag(site.health)}</span>
                     <span class="site-summary-chevron" aria-hidden="true">⌄</span>
                 </button>
                 <div class="site-details"${expanded ? '' : ' hidden'}>
                     <div class="site-card-head">
-                        <div class="site-title"><h3 class="site-name">${esc(site.name)}</h3><span class="site-host">${esc(site.hostname || hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}${online(site.machine_online, 'TANPA SINYAL')}</div>
+                        <div class="site-title"><h3 class="site-name"><span class="site-number">#${esc(site.number)}</span>${esc(site.name)}</h3><span class="site-host">${esc(site.hostname || hostLine || site.id)}</span>${identity ? `<span class="site-agent">${esc(identity)}</span>` : ''}${online(site.machine_online, 'TANPA SINYAL')}</div>
                         ${healthTag(site.health)}
                     </div>
                     <span class="health-detail" title="${esc(site.detail)}">${esc(site.detail)}</span>
@@ -144,7 +146,9 @@
         $('#dialog-title').textContent = site ? 'Edit site' : 'Tambah site';
         form.elements.id.value = site?.id || '';
         form.elements.name.value = site?.name || '';
+        form.elements.number.value = site?.number || '';
         form.elements.token.value = '';
+        updateNumberSuggestion(site);
         dialog.showModal();
     };
     $('#add-site').addEventListener('click', () => openForm());
@@ -176,7 +180,7 @@
         savePreference('replicator-site-view', button.dataset.siteView);
     }));
     const savedSort = readPreference('replicator-site-sort');
-    if (['input', 'name', 'health', 'recent'].includes(savedSort)) {
+    if (['input', 'number', 'name', 'health', 'recent'].includes(savedSort)) {
         sortMode = savedSort;
         sortSelect.value = savedSort;
     }
@@ -210,6 +214,16 @@
     });
     const savedTheme = readPreference('replicator-theme');
     if (savedTheme === 'dark' || savedTheme === 'light') document.documentElement.dataset.theme = savedTheme;
+    const numberInput = form.elements.number;
+    const numberSuggestion = $('#site-number-suggestion-option');
+    const updateNumberSuggestion = (site = null) => {
+        const used = new Set(sites.map(item => Number(item.number)).filter(Number.isFinite));
+        if (site?.number) used.delete(Number(site.number));
+        let next = 1;
+        while (used.has(next)) next++;
+        numberSuggestion.value = String(site?.number || next);
+        numberInput.placeholder = site ? `Saat ini #${site.number}` : `Saran #${next}`;
+    };
     rows.addEventListener('click', async (event) => {
         const toggle = event.target.closest('[data-toggle-site]');
         if (toggle && siteView === 'minimal') {
@@ -255,7 +269,7 @@
             visibleToken = null;
             dialog.close();
             await refresh();
-            setBanner(`Site "${result.site.name}" disimpan. Token agent: ${result.token} — salin ke installer atau bagian [monitor] di agent.ini.`);
+            if (result.token) setBanner(`Site #${result.site.number} "${result.site.name}" disimpan. Token agent: ${result.token} — salin ke installer atau bagian [monitor] di agent.ini.`);
         } catch (error) {
             const field = $('#form-error');
             field.textContent = error.message;

@@ -18,9 +18,9 @@ try {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <title>Replicator / Monitor</title>
-    <link rel="stylesheet" href="assets/app.css?v=8">
-    <script src="assets/app.js?v=8" defer></script>
+    <title>Replicator / Monitor · Dashboard v<?php echo REP_DASHBOARD_VERSION; ?></title>
+    <link rel="stylesheet" href="assets/app.css?v=<?php echo REP_DASHBOARD_VERSION; ?>">
+    <script src="assets/app.js?v=<?php echo REP_DASHBOARD_VERSION; ?>" defer></script>
 </head>
 <body>
 <header class="masthead">
@@ -67,6 +67,7 @@ try {
             <label class="sort-control">Urutkan
                 <select id="site-sort">
                     <option value="input">Urutan input</option>
+                    <option value="number">Nomor site</option>
                     <option value="name">Nama A–Z</option>
                     <option value="health">Status kesehatan</option>
                     <option value="recent">Laporan terbaru</option>
@@ -80,15 +81,17 @@ try {
         <div id="status-banner" class="status-banner" role="status" hidden></div>
         <div class="site-grid" id="site-rows" data-columns="2" data-view="detail"><div class="empty-card">Memuat status site…</div></div>
     </section>
-    <footer><span>REPLICATOR MONITOR <i>·</i> LAPORAN DARI AGENT</span><span>DASHBOARD TIDAK MENYIMPAN KREDENSIAL MYSQL</span></footer>
+    <footer><span>REPLICATOR MONITOR <i>·</i> DASHBOARD v<?php echo REP_DASHBOARD_VERSION; ?></span><span>DASHBOARD TIDAK MENYIMPAN KREDENSIAL MYSQL</span></footer>
 </main>
 <dialog id="site-dialog">
     <form id="site-form" method="dialog">
         <div class="dialog-head"><div><p class="kicker">REGISTRY SITE</p><h2 id="dialog-title">Tambah site</h2></div><button class="icon-button close-dialog" type="button" aria-label="Tutup">×</button></div>
         <input type="hidden" name="id">
         <label>Nama site<input name="name" required maxlength="80" placeholder="Jakarta DC"></label>
+        <label>Nomor site<input name="number" type="number" min="1" max="999999999" step="1" inputmode="numeric" list="site-number-suggestions" placeholder="Otomatis"><small>Nomor saran tersedia di pilihan input. Nomor boleh diganti selama belum dipakai site lain.</small></label>
+        <datalist id="site-number-suggestions"><option id="site-number-suggestion-option" value="1"></option></datalist>
         <label>Token agent<input name="token" maxlength="256" autocomplete="off" placeholder="Kosongkan untuk dibuat otomatis"><small>Token unik per site. Salin ke installer (kolom Token agent) atau ke bagian <code>[monitor]</code> di <code>agent.ini</code>. Saat mengedit, kosongkan untuk mempertahankan token lama.</small></label>
-        <p class="form-note">Laporan dikirim agent setiap ±60 detik. Dashboard menandai site <strong>basi</strong> bila tidak ada laporan lebih dari 3× interval.</p>
+        <p class="form-note">Laporan dikirim agent setiap ±60 detik. Status berubah menjadi <strong>tidak ada pembaruan</strong> bila laporan melewati 3× interval.</p>
         <div id="form-error" class="form-error" hidden></div>
         <div class="dialog-actions"><button id="cancel-dialog" class="button button-light" type="button">Batal</button><button class="button button-dark" type="submit">Simpan site</button></div>
     </form>

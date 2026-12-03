@@ -5,6 +5,8 @@ dari setiap agent. Agent yang membaca database, menghitung ukuran master/backup,
 dan mengirim statusnya; dashboard hanya menyimpan dan menampilkan laporan.
 Dashboard **tidak** membuka koneksi MySQL ke site dan **tidak** menyimpan
 kredensial database.
+Versi yang tercantum sebagai **Dashboard v...** adalah versi UI/API dashboard,
+terpisah dari versi agent yang ditampilkan pada setiap site.
 
 ## Alur
 
@@ -101,8 +103,10 @@ Jangan mount `sites.ini` read-only atau membuat token world-readable.
 ## Tambah site dan token
 
 1. Buka dashboard dan klik **Tambah site**.
-2. Isi **Nama site**. ID site dibuat otomatis dari nama (huruf kecil, angka,
-   `_` atau `-`).
+2. Isi **Nama site** dan nomor site. Nomor berikutnya disarankan otomatis, tetapi
+   dapat diubah jika belum dipakai site lain. Site lama tanpa nomor mendapat
+   nomor otomatis berdasarkan urutan registry. ID site dibuat otomatis dari
+   nama (huruf kecil, angka, `_` atau `-`).
 3. Biarkan **Token agent** kosong agar dashboard membuat token acak, atau isi
    token sendiri (8–256 karakter tanpa spasi).
 4. Klik **Simpan site**. Token ditampilkan pada banner di atas tabel; salin ke
@@ -158,12 +162,12 @@ URL akhir yang tidak dialihkan. Pesan HTTP `400` atau `401` dari API ikut dicata
 | **PERINGATAN** | Ada masalah kecil, agent idle/pending, atau selisih ukuran master/backup > 5% dan > 50 MB. |
 | **ERROR** | Agent melaporkan error, tabel gagal, atau master/backup offline. |
 | **PENDING** | Replikasi balik selesai; menunggu konfirmasi operator (`--resume-forward`). |
-| **BASI** | Tidak ada laporan lebih dari 3× `interval_sec` (minimal 90 detik). |
+| **TIDAK ADA PEMBARUAN** | Laporan terakhir lebih lama dari 3× `interval_sec` (minimal 90 detik); koneksi database saat ini belum terkonfirmasi. |
 | **OFFLINE** | Belum ada laporan dari agent. Replikasi yang dijeda dengan heartbeat aktif tampil sebagai peringatan. |
 
 Kolom **SITE / MESIN** menampilkan nama komputer dan heartbeat agent secara
 terpisah dari status database. **TANPA SINYAL** berarti laporan terakhir sudah
-basi; mesin mati, agent berhenti, dan jalur VPN/API terputus sama-sama bisa
+melewati batas waktu; mesin mati, agent berhenti, dan jalur VPN/API terputus sama-sama bisa
 menyebabkan kondisi ini. Umur laporan dihitung dari waktu terima di server.
 
 Dashboard menyimpan riwayat 24 jam di `data/<site>.history.ndjson` (satu snapshot
@@ -176,7 +180,7 @@ kolom replikasi. File lama dibersihkan otomatis saat laporan baru masuk.
 |---|---|---|
 | `api.php?action=status` | GET | Status semua site untuk halaman monitor. |
 | `api.php?action=ingest` | POST | Menerima laporan agent (Bearer token, maksimal 64 KB). |
-| `api.php?action=save` | POST | Tambah/ubah site (nama + token). |
+| `api.php?action=save` | POST | Tambah/ubah site (nama, nomor site opsional, dan token). |
 | `api.php?action=token` | POST | Tampilkan token satu site. |
 | `api.php?action=delete` | POST | Hapus site beserta laporan/riwayatnya. |
 | `api.php?action=history` | GET | Riwayat 24 jam satu site (`id`). |
@@ -204,7 +208,7 @@ diabaikan; hanya field yang divalidasi yang disimpan.
 | Ingest menjawab `401` meski token benar | Header `Authorization` hilang | Rebuild dashboard agar konfigurasi Apache terpasang; agent versi baru juga mengirim `X-Replicator-Token`. |
 | Ingest menjawab `422` | `schema_version` tidak didukung | Update agent/dashboard ke versi yang sesuai. |
 | Ingest menjawab `429` | Laporan terlalu sering | Naikkan `interval_sec` atau tunggu beberapa detik. |
-| Status **BASI** | Agent mati, jaringan putus, atau PC sleep | Periksa agent dan konektivitas ke dashboard. |
+| Status **TIDAK ADA PEMBARUAN** | Agent mati, jaringan putus, atau PC sleep | Periksa agent dan konektivitas ke dashboard. |
 | Ukuran `—` | Database offline atau query ukuran gagal | Cek status online dan `error` pada kolom terkait. |
 | Selisih ukuran warning | Data master/backup belum seimbang | Tunggu siklus berikutnya; periksa tabel error di laporan. |
 

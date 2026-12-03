@@ -10,6 +10,8 @@ if (!defined('REP_APP')) {
  * dan tidak membuka koneksi ke database site.
  */
 
+const REP_DASHBOARD_VERSION = '1.6.8';
+
 function rep_dashboard_registry_path()
 {
     $configured = getenv('REPLICATOR_SITES_FILE');
@@ -36,6 +38,12 @@ function rep_dashboard_data_dir()
     return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'data';
 }
 
+function rep_dashboard_next_site_number(array $used, $number = 1)
+{
+    while (isset($used[$number])) $number++;
+    return $number;
+}
+
 function rep_dashboard_sites()
 {
     $path = rep_dashboard_registry_path();
@@ -43,16 +51,31 @@ function rep_dashboard_sites()
     $sections = @parse_ini_file($path, true, INI_SCANNER_NORMAL);
     if (!is_array($sections)) throw new RuntimeException('Cannot parse ' . $path);
     $sites = array();
+    $usedNumbers = array();
     foreach ($sections as $section => $values) {
         if (strpos($section, 'site:') !== 0) continue;
         $id = substr($section, 5);
         if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,31}$/', $id)) continue;
         $name = isset($values['name']) ? $values['name'] : $id;
+        $number = trim((string) ($values['number'] ?? ''));
+        if ($number !== '' && (!preg_match('/^[0-9]{1,9}$/D', $number) || (int) $number === 0 || isset($usedNumbers[(int) $number]))) {
+            throw new RuntimeException('Nomor site tidak valid atau ganda: ' . $id);
+        }
+        if ($number !== '') $usedNumbers[(int) $number] = true;
         $sites[$id] = array(
             'id' => $id,
+            'number' => $number === '' ? null : (int) $number,
             'name' => trim($name, " \t\n\r\0\x0B\""),
             'token' => isset($values['token']) ? trim((string) $values['token'], " \t\n\r\0\x0B\"") : '',
         );
+    }
+    $next = 1;
+    foreach (array_keys($sites) as $id) {
+        if ($sites[$id]['number'] === null) {
+            $sites[$id]['number'] = rep_dashboard_next_site_number($usedNumbers, $next);
+            $next = $sites[$id]['number'] + 1;
+            $usedNumbers[$sites[$id]['number']] = true;
+        }
     }
     return $sites;
 }
@@ -69,6 +92,7 @@ function rep_dashboard_write_sites(array $sites)
     foreach ($sites as $site) {
         $text .= '[site:' . $site['id'] . "]\n";
         $text .= 'name = ' . rep_dashboard_ini_value($site['name']) . "\n";
+        $text .= 'number = ' . $site['number'] . "\n";
         $text .= 'token = ' . rep_dashboard_ini_value($site['token']) . "\n\n";
     }
     $path = rep_dashboard_registry_path();
@@ -107,8 +131,22 @@ function rep_dashboard_save_site(array $input)
         throw new RuntimeException('Nama site menghasilkan ID yang tidak valid. Gunakan huruf/angka.');
     }
 
-    $sites = rep_dashboard_sites();
+    return rep_dashboard_update_registry(function (array $sites) use ($id, $name, $input) {
+        return rep_dashboard_save_registry_site($sites, $id, $name, $input);
+    });
+}
+
+function rep_dashboard_save_registry_site(array $sites, $id, $name, array $input)
+{
     $existing = isset($sites[$id]) ? $sites[$id] : null;
+    $requested = $input['number'] ?? '';
+    if (is_int($requested)) $requested = (string) $requested;
+    if ($requested !== '' && (!is_string($requested)
+        || !preg_match('/^[0-9]{1,9}$/D', $requested) || (int) $requested === 0)) {
+        throw new RuntimeException('Nomor site harus berupa bilangan bulat antara 1 dan 999999999.');
+    }
+    $number = $requested === '' ? ($existing['number'] ?? null) : (int) $requested;
+    $usedNumbers = array();
     $token = isset($input['token']) ? trim((string) $input['token']) : '';
     if ($token === '') {
         $token = $existing && $existing['token'] !== ''
@@ -118,25 +156,42 @@ function rep_dashboard_save_site(array $input)
         throw new RuntimeException('Token agent harus 8-256 karakter tanpa spasi.');
     }
     foreach ($sites as $otherId => $other) {
-        if ($otherId !== $id && $other['token'] !== '' && hash_equals($other['token'], $token)) {
+        if ((string) $otherId === $id) continue;
+        $usedNumbers[$other['number']] = true;
+        if ($other['token'] !== '' && hash_equals($other['token'], $token)) {
             throw new RuntimeException('Token sudah dipakai site lain. Gunakan token yang unik.');
         }
     }
 
-    $sites[$id] = array('id' => $id, 'name' => $name, 'token' => $token);
+    if ($number !== null && isset($usedNumbers[$number])) throw new RuntimeException('Nomor site sudah dipakai.');
+    $sites[$id] = array('id' => $id, 'name' => $name, 'token' => $token, 'number' => $number ?? rep_dashboard_next_site_number($usedNumbers));
     rep_dashboard_write_sites($sites);
     return $sites[$id];
 }
 
 function rep_dashboard_delete_site($id)
 {
-    $sites = rep_dashboard_sites();
-    if (!isset($sites[$id])) throw new RuntimeException('Site not found.');
-    unset($sites[$id]);
-    rep_dashboard_write_sites($sites);
-    @unlink(rep_dashboard_report_path($id));
-    @unlink(rep_dashboard_report_path($id) . '.tmp');
-    @unlink(rep_dashboard_history_path($id));
+    rep_dashboard_update_registry(function (array $sites) use ($id) {
+        if (!isset($sites[$id])) throw new RuntimeException('Site not found.');
+        unset($sites[$id]);
+        rep_dashboard_write_sites($sites);
+        @unlink(rep_dashboard_report_path($id));
+        @unlink(rep_dashboard_report_path($id) . '.tmp');
+        @unlink(rep_dashboard_history_path($id));
+    });
+}
+
+function rep_dashboard_update_registry(callable $update)
+{
+    $lock = @fopen(rep_dashboard_registry_path() . '.lock', 'c');
+    if ($lock === false) throw new RuntimeException('Cannot write site registry lock.');
+    @chmod(rep_dashboard_registry_path() . '.lock', 0600);
+    try {
+        if (!flock($lock, LOCK_EX)) throw new RuntimeException('Cannot lock site registry.');
+        return $update(rep_dashboard_sites());
+    } finally {
+        fclose($lock);
+    }
 }
 
 function rep_dashboard_find_site_by_token($token)
@@ -297,6 +352,7 @@ function rep_dashboard_evaluate(array $site, $report, $uptime = null)
     $row = array(
         'id' => $site['id'],
         'name' => $site['name'],
+        'number' => $site['number'] ?? null,
         'agent_id' => null,
         'hostname' => null,
         'machine_online' => false,
@@ -393,6 +449,8 @@ function rep_dashboard_evaluate(array $site, $report, $uptime = null)
     $row['size_gap_warning'] = $gapWarning;
 
     if (!$row['machine_online']) {
+        $row['master_online'] = null;
+        $row['backup_online'] = null;
         $row['health'] = 'stale';
         $row['detail'] = 'Tidak ada laporan selama ' . rep_dashboard_age_text($row['age_sec'])
             . ' (batas ' . rep_dashboard_age_text($row['stale_after_sec']) . ').';
